@@ -47,7 +47,7 @@ function getGoogleRedirectUri() {
 
 function safeRedirect(value: unknown) {
   const redirect = String(value || '');
-  return redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/dashboard';
+  return redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\') ? redirect : '/dashboard';
 }
 
 function dashboardForRole(role: string) {
@@ -342,7 +342,6 @@ export const completeGoogleRegistration = async (req: Request, res: Response) =>
       success: true,
       data: {
         user: { id: userId, email: onboarding.email, firstName, lastName, phone, avatar: onboarding.avatar || null, role: requestedRole, isVerified: requestedRole !== 'doctor' },
-        token,
         pendingApproval: requestedRole === 'doctor',
       },
     });
@@ -1020,7 +1019,6 @@ export const login = async (req: Request, res: Response) => {
           lastName: user.last_name,
           role: user.role,
         },
-        token,
       },
     });
   } catch (error: any) {

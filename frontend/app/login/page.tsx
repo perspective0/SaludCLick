@@ -46,6 +46,21 @@ function LoginContent() {
   const [resendState, setResendState] = useState({ loading: false, message: '', error: '' });
 
   useEffect(() => {
+    try {
+      const rememberedEmail = localStorage.getItem('rememberedEmail');
+      if (rememberedEmail) {
+        setFormData((current) => ({
+          ...current,
+          email: rememberedEmail,
+          rememberMe: true,
+        }));
+      }
+    } catch {
+      // El login sigue funcionando si el almacenamiento del navegador no está disponible.
+    }
+  }, []);
+
+  useEffect(() => {
     const googleStatus = searchParams.get('google');
     if (googleStatus === 'error') {
       setError(searchParams.get('message') || 'No se pudo iniciar sesión con Google.');
@@ -67,7 +82,9 @@ function LoginContent() {
       setUser(user);
       localStorage.setItem('user', JSON.stringify(user));
       const role = user.role;
-      const redirectUrl = redirect && redirect.startsWith('/') ? redirect : role === 'doctor' ? '/doctor/dashboard' : role === 'admin' ? '/admin/dashboard' : role === 'secretary' ? '/secretary/dashboard' : '/patient/dashboard';
+      const redirectUrl = redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')
+        ? redirect
+        : role === 'doctor' ? '/doctor/dashboard' : role === 'admin' ? '/admin/dashboard' : role === 'secretary' ? '/secretary/dashboard' : '/patient/dashboard';
       router.replace(redirectUrl);
     }).catch(() => {
       if (active) setError('La cuenta de Google se autenticó, pero no se pudo cargar el perfil.');
@@ -76,7 +93,7 @@ function LoginContent() {
   }, [redirect, router, searchParams]);
 
   const handleGoogleLogin = () => {
-    const currentRedirect = redirect && redirect.startsWith('/') ? redirect : '';
+    const currentRedirect = redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\') ? redirect : '';
     window.location.assign(authAPI.googleLoginUrl(currentRedirect));
   };
 
@@ -118,7 +135,7 @@ function LoginContent() {
       
       // Redirect based on user role
       const role = data.data?.user?.role;
-      const redirectUrl = redirect && redirect.startsWith('/')
+      const redirectUrl = redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')
         ? redirect
         :
         role === 'doctor' ? '/doctor/dashboard' :
