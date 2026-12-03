@@ -5,7 +5,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import NotificationBell from '@/components/NotificationBell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { adminAPI } from '@/utils/api';
+import { adminAPI, signOut } from '@/utils/api';
 import { 
   Stethoscope, 
   Search, 
@@ -183,8 +183,7 @@ export default function AdminDoctorRequestsPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

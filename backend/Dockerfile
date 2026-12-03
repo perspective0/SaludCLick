@@ -1,21 +1,26 @@
-FROM node:18-alpine
-
+# --- Dependencias (incluye dev para compilar) ---
+FROM node:22-alpine AS deps
 WORKDIR /app
-
-# Copy package files
 COPY package.json package-lock.json ./
-
-# Install dependencies
 RUN npm ci
 
-# Copy source code
+# --- Compilación ---
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-# Build TypeScript
 RUN npm run build
 
-# Expose port
+# --- Runtime: solo dependencias de producción ---
+FROM node:22-alpine AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/assets ./assets
+COPY --from=build /app/migrations ./migrations
+RUN mkdir -p /app/uploads && addgroup -S app && adduser -S app -G app && chown -R app:app /app
+USER app
 EXPOSE 5000
-
-# Start application
-CMD ["npm", "start"]
+CMD ["node", "dist/server.js"]

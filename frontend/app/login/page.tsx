@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { authAPI, saveToken } from '@/utils/api';
+import { authAPI } from '@/utils/api';
 import { useAuthStore } from '@/store';
 import { 
   Mail, 
@@ -42,6 +42,8 @@ function LoginContent() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [resendState, setResendState] = useState({ loading: false, message: '', error: '' });
 
   useEffect(() => {
     const googleStatus = searchParams.get('google');
@@ -50,9 +52,6 @@ function LoginContent() {
       return;
     }
     if (googleStatus !== 'success') return;
-
-    const googleToken = searchParams.get('token');
-    if (googleToken) saveToken(googleToken);
 
     let active = true;
     authAPI.me().then((response) => {
@@ -106,11 +105,7 @@ function LoginContent() {
       
       if (data.data?.user) {
         setUser(data.data.user);
-        if (data.data.token) {
-          saveToken(data.data.token);
-        } else {
-          localStorage.removeItem('token');
-        }
+        // La sesión queda en la cookie HttpOnly; solo se cachea el perfil.
         localStorage.setItem('user', JSON.stringify(data.data.user));
         
         // Si "Recuérdame" está activado, guardar el email
@@ -133,9 +128,23 @@ function LoginContent() {
         '/dashboard';
       router.push(redirectUrl);
     } catch (err: any) {
+      if (err?.code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedEmail(formData.email);
+      }
       setError(err.message || 'Error al iniciar sesión');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail) return;
+    setResendState({ loading: true, message: '', error: '' });
+    try {
+      const data = await authAPI.resendVerification(unverifiedEmail);
+      setResendState({ loading: false, message: data?.message || 'Te enviamos un nuevo enlace de verificación.', error: '' });
+    } catch (err: any) {
+      setResendState({ loading: false, message: '', error: err?.message || 'No se pudo reenviar el correo.' });
     }
   };
 
@@ -235,6 +244,25 @@ function LoginContent() {
               <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-6 flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 flex-shrink-0" />
                 <p className="text-sm">{error}</p>
+              </div>
+            )}
+
+            {unverifiedEmail && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl mb-6 text-sm">
+                <p className="font-semibold mb-1">Tu correo todavía no está verificado</p>
+                <p className="mb-3 text-amber-800">
+                  Abrí el enlace que enviamos a <span className="font-semibold">{unverifiedEmail}</span> para activar la cuenta.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resendState.loading}
+                  className="w-full border border-amber-300 bg-white text-amber-800 py-2 rounded-lg font-semibold hover:bg-amber-100 transition-all disabled:opacity-50"
+                >
+                  {resendState.loading ? 'Reenviando...' : 'Reenviar correo de verificación'}
+                </button>
+                {resendState.message && <p className="mt-2 text-green-700">{resendState.message}</p>}
+                {resendState.error && <p className="mt-2 text-red-700">{resendState.error}</p>}
               </div>
             )}
 

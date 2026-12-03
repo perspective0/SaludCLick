@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { JWTPayload } from '../types';
 import { verifyToken } from '../utils/auth';
 import { queryOne } from '../db';
+import { isSessionActive } from '../services/sessionService';
 
 // Extend Express Request to include user
 declare global {
@@ -22,22 +23,40 @@ function getCookie(req: Request, name: string): string | null {
   return match ? decodeURIComponent(match.slice(prefix.length)) : null;
 }
 
-export const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const bearerToken = req.headers.authorization?.startsWith('Bearer ')
-      ? req.headers.authorization.split(' ')[1]
-      : null;
-    const token = bearerToken || getCookie(req, 'saludclick_session');
+function readSessionToken(req: Request): string | null {
+  const bearerToken = req.headers.authorization?.startsWith('Bearer ')
+    ? req.headers.authorization.split(' ')[1]
+    : null;
+  return bearerToken || getCookie(req, 'saludclick_session');
+}
 
-    if (!token) {
+/**
+ * Comprueba firma, emisor, audiencia, tipo y revocación del token.
+ * El `jti` se consulta en `revoked_sessions` para que cerrar sesión invalide el
+ * token de inmediato, no cuando expire.
+ */
+async function resolveSession(req: Request): Promise<JWTPayload | null> {
+  const token = readSessionToken(req);
+  if (!token) return null;
+
+  const decoded = verifyToken(token);
+  // Un token de onboarding no es una sesión.
+  if (decoded.typ === 'onboarding') return null;
+  const issuedAtMs = (decoded.iat || 0) * 1000;
+  if (!(await isSessionActive(decoded.id, decoded.jti, issuedAtMs))) return null;
+  return decoded;
+}
+
+export const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = await resolveSession(req);
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: 'No authorization token provided',
       });
     }
-
-    const decoded = verifyToken(token) as JWTPayload;
-    req.user = decoded;
+    req.user = user;
     next();
   } catch (error) {
     return res.status(401).json({
@@ -47,20 +66,12 @@ export const authMiddleware = (req: Request, res: Response, next: NextFunction) 
   }
 };
 
-export const optionalAuthMiddleware = (req: Request, res: Response, next: NextFunction) => {
+export const optionalAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const bearerToken = req.headers.authorization?.startsWith('Bearer ')
-      ? req.headers.authorization.split(' ')[1]
-      : null;
-    const token = bearerToken || getCookie(req, 'saludclick_session');
-
-    if (token) {
-      req.user = verifyToken(token) as JWTPayload;
-    }
+    req.user = (await resolveSession(req)) || undefined;
   } catch {
     req.user = undefined;
   }
-
   next();
 };
 

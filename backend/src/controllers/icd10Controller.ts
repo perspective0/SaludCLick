@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { query, queryMany } from '../db';
+import {query, queryMany} from '../db';
+import { queryOnce } from '../db/once';
 import { fail, ok } from '../utils/apiResponse';
 
 const commonIcd10Seeds = [
@@ -16,7 +17,7 @@ const commonIcd10Seeds = [
 ];
 
 export async function ensureIcd10CatalogTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS icd10_catalog (
       code VARCHAR(12) PRIMARY KEY,
       description TEXT NOT NULL,
@@ -32,11 +33,11 @@ export async function ensureIcd10CatalogTable() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_icd10_catalog_active ON icd10_catalog(is_active)');
-  await query('ALTER TABLE icd10_catalog ADD COLUMN IF NOT EXISTS description_es TEXT').catch(() => null);
-  await query('ALTER TABLE icd10_catalog ADD COLUMN IF NOT EXISTS description_en TEXT').catch(() => null);
-  await query('CREATE INDEX IF NOT EXISTS idx_icd10_catalog_code ON icd10_catalog(code)');
-  await query('CREATE INDEX IF NOT EXISTS idx_icd10_catalog_search_text ON icd10_catalog USING gin(to_tsvector(\'spanish\', COALESCE(search_text, \'\')))');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_icd10_catalog_active ON icd10_catalog(is_active)');
+  await queryOnce('ALTER TABLE icd10_catalog ADD COLUMN IF NOT EXISTS description_es TEXT').catch(() => null);
+  await queryOnce('ALTER TABLE icd10_catalog ADD COLUMN IF NOT EXISTS description_en TEXT').catch(() => null);
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_icd10_catalog_code ON icd10_catalog(code)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_icd10_catalog_search_text ON icd10_catalog USING gin(to_tsvector(\'spanish\', COALESCE(search_text, \'\')))');
 
   for (const item of commonIcd10Seeds) {
     await query(

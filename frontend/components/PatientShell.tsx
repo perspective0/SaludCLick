@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, CalendarDays, FileText, Home, ListOrdered, LogOut, Menu, MessageCircle, Search, Stethoscope, UserRound, X } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import { useI18n } from '@/i18n';
+import { signOut } from '@/utils/api';
 
 const navItems = [
   { href: '/patient/dashboard', label: 'Inicio', icon: Home },
@@ -54,8 +55,7 @@ export default function PatientShell({
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

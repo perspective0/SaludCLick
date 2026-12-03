@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { query, queryMany, queryOne } from '../db';
+import {query, queryMany, queryOne} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import { auditClinicalAction } from '../utils/audit';
 import { notifyUser } from './notificationController';
@@ -368,18 +369,18 @@ async function getPrescriptionDetail(id: string) {
 }
 
 async function ensurePrescriptionProfessionalColumns() {
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS cmd_number VARCHAR(80)').catch(() => null);
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_logo TEXT').catch(() => null);
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_seal TEXT').catch(() => null);
-  await query('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS digital_seal_enabled BOOLEAN DEFAULT false').catch(() => null);
-  await query('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS document_hash VARCHAR(128)').catch(() => null);
-  await query('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS document_hash_algorithm VARCHAR(20) DEFAULT \'SHA-256\'').catch(() => null);
-  await query('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS document_hash_generated_at TIMESTAMP').catch(() => null);
-  await query('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS cmd_number VARCHAR(80)').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_logo TEXT').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_seal TEXT').catch(() => null);
+  await queryOnce('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS digital_seal_enabled BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS document_hash VARCHAR(128)').catch(() => null);
+  await queryOnce('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS document_hash_algorithm VARCHAR(20) DEFAULT \'SHA-256\'').catch(() => null);
+  await queryOnce('ALTER TABLE prescriptions ADD COLUMN IF NOT EXISTS document_hash_generated_at TIMESTAMP').catch(() => null);
+  await queryOnce('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
 }
 
 async function ensurePrescriptionDocumentHash(prescription: any) {

@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { body, validationResult } from 'express-validator';
-import { hashPassword, comparePassword, generateToken, verifyToken } from '../utils/auth';
-import { query, queryOne, transaction } from '../db';
+import { hashPassword, comparePassword, generateToken, verifyTokenOfType } from '../utils/auth';
+import {query, queryOne, transaction} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import { ensureDoctorVerificationColumns, verifyDoctorExequatur } from '../utils/doctorVerification';
 import { UserRole } from '../types';
@@ -11,14 +12,20 @@ import { notifyDoctorRequestWhatsApp } from '../services/whatsappNotifications';
 import { notifyUser } from './notificationController';
 import crypto from 'crypto';
 import { clearCsrfCookie, setCsrfCookie } from '../middleware/csrf';
+import { issueVerificationToken } from '../services/emailVerificationService';
+import { getPendingPatientClaimByEmail, savePendingPatientClaim } from '../services/patientClaimService';
+import { revokeSession } from '../services/sessionService';
+import { buildLoginAttemptKey, clearLoginAttempts, getLoginBlock, registerFailedAttempt } from '../services/loginAttemptService';
+import { requestPasswordReset, resetPasswordWithToken } from '../services/passwordResetService';
 
-const failedLogins = new Map<string, { count: number; blockedUntil?: number }>();
 const AUTH_COOKIE = 'saludclick_session';
-const DEFAULT_SESSION_MINUTES = 7 * 24 * 60;
+const DEFAULT_SESSION_MINUTES = 30;
 const isProduction = process.env.NODE_ENV === 'production';
-const cookieSameSite = isProduction ? 'none' : 'lax';
+// `lax` es el valor correcto cuando frontend y API comparten sitio. Para un
+// despliegue cross-site legado se puede forzar con COOKIE_SAME_SITE=none.
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax') as 'lax' | 'strict' | 'none';
 const GOOGLE_STATE_COOKIE = 'saludclick_google_state';
-const passwordRecoveryAttempts = new Map<string, { count: number; resetAt: number }>();
+const GOOGLE_ONBOARDING_COOKIE = 'saludclick_google_onboarding';
 
 type GoogleProfile = {
   sub: string;
@@ -58,21 +65,9 @@ function getRequestAddress(req: Request) {
   return String(req.ip || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
 }
 
-function canRequestPasswordRecovery(key: string) {
-  const now = Date.now();
-  const previous = passwordRecoveryAttempts.get(key);
-  if (!previous || previous.resetAt <= now) {
-    passwordRecoveryAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
-    return true;
-  }
-  if (previous.count >= 5) return false;
-  previous.count += 1;
-  return true;
-}
-
 async function ensureGoogleColumn() {
-  await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject VARCHAR(255)');
-  await query('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_subject ON users(google_subject) WHERE google_subject IS NOT NULL');
+  await queryOnce('ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject VARCHAR(255)');
+  await queryOnce('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_subject ON users(google_subject) WHERE google_subject IS NOT NULL');
 }
 
 function setGoogleStateCookie(res: Response, value: string) {
@@ -195,10 +190,19 @@ export const finishGoogleLogin = async (req: Request, res: Response) => {
         firstName,
         lastName,
         avatar: profile.picture || null,
-      } as any, '10m');
-      return res.redirect(`${getFrontendUrl()}/google/onboarding?token=${encodeURIComponent(onboardingToken)}`);
+      } as any, '10m', 'onboarding');
+      // El token de onboarding viaja en cookie HttpOnly, nunca en la URL.
+      res.cookie(GOOGLE_ONBOARDING_COOKIE, onboardingToken, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: cookieSameSite,
+        path: '/',
+        maxAge: 10 * 60 * 1000,
+      });
+      return res.redirect(`${getFrontendUrl()}/google/onboarding`);
     } else {
       await query('UPDATE users SET google_subject = $1, avatar = COALESCE(avatar, $2), updated_at = NOW() WHERE id = $3', [profile.sub, profile.picture || null, user.id]);
+      await query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = $1', [user.id]);
       if (user.role === 'doctor') {
         // Older Google onboarding versions used a temporary GOOGLE-* value as
         // license_number. It is not a professional license and must not be
@@ -209,14 +213,12 @@ export const finishGoogleLogin = async (req: Request, res: Response) => {
 
     const security = await getSettings('security');
     const sessionMinutes = Number(security.sessionTimeout) || 30;
-    const token = generateToken({ id: user.id, email: user.email, role: user.role }, `${sessionMinutes}m`);
+    const token = generateToken({ id: user.id, email: user.email, role: user.role, emailVerified: true }, `${sessionMinutes}m`);
     setAuthCookie(res, token, sessionMinutes);
-    // The frontend and API are hosted on different sites in production
-    // (vercel.app and onrender.com). Return the short-lived session token so
-    // the browser can authenticate API requests even when third-party cookies
-    // are blocked. The login page removes it from the URL immediately.
+    // La sesión viaja solo en la cookie HttpOnly: el JWT no se expone en la URL
+    // (quedaba en historial, logs y Referer).
     const destination = redirect !== '/dashboard' ? redirect : dashboardForRole(user.role);
-    return res.redirect(`${getFrontendUrl()}${destination}?token=${encodeURIComponent(token)}`);
+    return res.redirect(`${getFrontendUrl()}${destination}`);
   } catch (error) {
     console.error('Google login error:', error);
     return redirectToLogin(res, { google: 'error', message: 'No se pudo completar el inicio de sesión con Google.' });
@@ -236,7 +238,14 @@ export const completeGoogleRegistration = async (req: Request, res: Response) =>
       return res.status(400).json({ success: false, message: 'Para solicitar acceso como médico debes indicar teléfono, exequátur y especialidad.' });
     }
 
-    const onboarding = verifyToken(String(req.body?.token || '')) as any;
+    let onboarding: any;
+    try {
+      const rawOnboardingToken = String(req.body?.token || readCookie(req, GOOGLE_ONBOARDING_COOKIE) || '');
+      onboarding = verifyTokenOfType(rawOnboardingToken, 'onboarding');
+    } catch {
+      return res.status(400).json({ success: false, message: 'La sesión de Google ya no es válida. Vuelve a intentarlo.' });
+    }
+    res.clearCookie(GOOGLE_ONBOARDING_COOKIE, { httpOnly: true, secure: isProduction, sameSite: cookieSameSite, path: '/' });
     if (onboarding.id !== 'google-onboarding' || !onboarding.googleSubject || !onboarding.email) {
       return res.status(400).json({ success: false, message: 'La sesión de Google ya no es válida. Vuelve a intentarlo.' });
     }
@@ -270,7 +279,7 @@ export const completeGoogleRegistration = async (req: Request, res: Response) =>
 
     await transaction(async (client) => {
       await client.query(
-        'INSERT INTO users (id, email, password, first_name, last_name, role, avatar, google_subject) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        'INSERT INTO users (id, email, password, first_name, last_name, role, avatar, google_subject, email_verified_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())',
         [userId, onboarding.email, password, firstName, lastName, requestedRole, onboarding.avatar || null, onboarding.googleSubject]
       );
 
@@ -319,7 +328,7 @@ export const completeGoogleRegistration = async (req: Request, res: Response) =>
 
     const security = await getSettings('security');
     const sessionMinutes = Number(security.sessionTimeout) || 30;
-    const token = generateToken({ id: userId, email: onboarding.email, role: requestedRole as UserRole }, `${sessionMinutes}m`);
+    const token = generateToken({ id: userId, email: onboarding.email, role: requestedRole as UserRole, emailVerified: true }, `${sessionMinutes}m`);
     setAuthCookie(res, token, sessionMinutes);
     if (requestedRole === 'doctor') {
       notifyDoctorRequestTelegram({ firstName, lastName, email: onboarding.email, specialty, phone, exequatur }).catch((error) => {
@@ -406,7 +415,7 @@ async function findExequaturConflict(exequatur: string, email?: string) {
 }
 
 async function ensureDoctorHealthCentersTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS doctor_health_centers (
       doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
       health_center_id UUID NOT NULL REFERENCES health_centers(id) ON DELETE CASCADE,
@@ -416,18 +425,18 @@ async function ensureDoctorHealthCentersTable() {
     )
   `);
 
-  await query('CREATE INDEX IF NOT EXISTS idx_doctor_health_centers_doctor ON doctor_health_centers(doctor_id)');
-  await query('CREATE INDEX IF NOT EXISTS idx_doctor_health_centers_center ON doctor_health_centers(health_center_id)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_doctor_health_centers_doctor ON doctor_health_centers(doctor_id)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_doctor_health_centers_center ON doctor_health_centers(health_center_id)');
 }
 
 async function ensurePatientClaimColumns() {
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_by_doctor_id UUID REFERENCES doctors(id) ON DELETE SET NULL').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_at TIMESTAMP').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS account_claimed_at TIMESTAMP').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_by_doctor_id UUID REFERENCES doctors(id) ON DELETE SET NULL').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_at TIMESTAMP').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS account_claimed_at TIMESTAMP').catch(() => null);
 }
 
 function normalizeDocument(value: any) {
@@ -438,7 +447,7 @@ function normalizeName(value: any) {
   return String(value || '').trim().toLowerCase();
 }
 
-async function findClaimableManualPatient(client: any, email: string, documentNumber?: string, firstName?: string, lastName?: string, insuranceNumber?: string, insuranceProvider?: string) {
+async function findClaimableManualPatient(email: string, documentNumber?: string, firstName?: string, lastName?: string, insuranceNumber?: string, insuranceProvider?: string) {
   const cleanDocument = normalizeDocument(documentNumber);
   const cleanFirstName = normalizeName(firstName);
   const cleanLastName = normalizeName(lastName);
@@ -446,7 +455,7 @@ async function findClaimableManualPatient(client: any, email: string, documentNu
   const cleanInsuranceProvider = normalizeName(insuranceProvider);
 
   if ((cleanDocument || cleanInsuranceNumber) && cleanFirstName && cleanLastName) {
-    const byDocument = await client.query(
+    const byDocument = await query(
       `SELECT p.id, u.email
        FROM patients p
        JOIN users u ON u.id = p.id
@@ -463,10 +472,10 @@ async function findClaimableManualPatient(client: any, email: string, documentNu
        LIMIT 1`,
       [cleanDocument, cleanFirstName, cleanLastName, cleanInsuranceNumber, cleanInsuranceProvider]
     );
-    if (byDocument.rowCount > 0) return byDocument.rows[0];
+    if ((byDocument.rowCount || 0) > 0) return byDocument.rows[0];
   }
 
-  const byEmail = await client.query(
+  const byEmail = await query(
     `SELECT p.id, u.email
      FROM patients p
      JOIN users u ON u.id = p.id
@@ -476,7 +485,76 @@ async function findClaimableManualPatient(client: any, email: string, documentNu
      LIMIT 1`,
     [email]
   );
-  return byEmail.rowCount > 0 ? byEmail.rows[0] : null;
+  return (byEmail.rowCount || 0) > 0 ? byEmail.rows[0] : null;
+}
+
+/**
+ * El registro con los datos de una ficha manual no la reclama todavía:
+ * guarda el reclamo y se aplica cuando el correo se verifica.
+ */
+type DeferPatientClaimResult =
+  | { status: 'deferred'; verificationEmailSent: boolean }
+  | { status: 'claim_conflict' };
+
+async function deferPatientClaim(input: {
+  userId: string;
+  email: string;
+  passwordHash: string;
+  firstName: string;
+  lastName: string;
+  phone?: string | null;
+  documentNumber?: string;
+  hasInsurance?: boolean;
+  insuranceProvider?: string;
+  insuranceNumber?: string;
+}): Promise<DeferPatientClaimResult> {
+  const saved = await savePendingPatientClaim({
+    userId: input.userId,
+    email: input.email,
+    passwordHash: input.passwordHash,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone: input.phone || null,
+    documentNumber: input.documentNumber,
+    hasInsurance: input.hasInsurance,
+    insuranceProvider: input.insuranceProvider,
+    insuranceNumber: input.insuranceNumber,
+  });
+
+  // Otro correo ya está esperando verificar esta ficha: no se guarda el reclamo
+  // ni se envía correo, para que el segundo registro no pueda activar la cuenta
+  // con el correo del primero.
+  if (saved === 'claimed_by_other_email') return { status: 'claim_conflict' };
+
+  const verificationEmailSent = await issueVerificationToken({ id: input.userId, email: input.email, firstName: input.firstName });
+  return { status: 'deferred', verificationEmailSent };
+}
+
+function patientClaimConflictResponse(res: Response) {
+  return res.status(409).json({
+    success: false,
+    code: 'PATIENT_RECORD_CLAIM_IN_PROGRESS',
+    message: 'Ya hay un registro esperando verificación de correo para esta ficha clínica. Si ese registro no es tuyo, contacta a soporte.',
+  });
+}
+
+function pendingClaimResponse(params: { userId: string; email: string; firstName: string; lastName: string; role: string; verificationEmailSent: boolean }) {
+  return {
+    success: true,
+    message: 'Registro recibido. Verifica tu correo para activar el acceso a tu ficha clínica.',
+    data: {
+      user: {
+        id: params.userId,
+        email: params.email,
+        firstName: params.firstName,
+        lastName: params.lastName,
+        role: params.role,
+      },
+      requiresEmailVerification: true,
+      verificationEmailSent: params.verificationEmailSent,
+      pendingPatientClaim: true,
+    },
+  };
 }
 
 /**
@@ -517,47 +595,29 @@ export const register = async (req: Request, res: Response) => {
     if (existingUser) {
       if (role === 'patient') {
         const hashedPassword = await hashPassword(password);
-        const claimed = await transaction(async (client) => {
-          const manualPatient = await findClaimableManualPatient(client, email, documentNumber, firstName, lastName, req.body.insuranceNumber, req.body.insuranceProvider);
-          if (!manualPatient || manualPatient.id !== existingUser.id) return null;
-
-          await client.query(
-            `UPDATE users
-             SET password = $1, first_name = $2, last_name = $3, phone = COALESCE($4, phone), is_active = true, updated_at = NOW()
-             WHERE id = $5`,
-            [hashedPassword, firstName, lastName, phone || null, manualPatient.id]
-          );
-          await client.query(
-            `UPDATE patients
-             SET account_claimed_at = NOW(),
-                 document_number = COALESCE(NULLIF($1, ''), document_number),
-                 has_insurance = COALESCE($2, has_insurance),
-                 insurance_provider = COALESCE(NULLIF($3, ''), insurance_provider),
-                 insurance_number = COALESCE(NULLIF($4, ''), insurance_number)
-             WHERE id = $5`,
-            [String(documentNumber || '').trim(), req.body.hasInsurance ? true : null, String(req.body.insuranceProvider || '').trim(), String(req.body.insuranceNumber || '').trim(), manualPatient.id]
-          );
-          return manualPatient;
-        });
-
-        if (claimed) {
-          const token = generateToken({ id: claimed.id, email, role });
-          setAuthCookie(res, token);
-          return res.status(200).json({
-            success: true,
-            message: 'Cuenta de paciente vinculada con el registro clínico existente.',
-            data: {
-              user: {
-                id: claimed.id,
-                email,
-                firstName,
-                lastName,
-                role,
-              },
-              token,
-              linkedExistingPatient: true,
-            },
+        const manualPatient = await findClaimableManualPatient(email, documentNumber, firstName, lastName, req.body.insuranceNumber, req.body.insuranceProvider);
+        if (manualPatient && manualPatient.id === existingUser.id) {
+          const pendingClaim = await deferPatientClaim({
+            userId: manualPatient.id,
+            email,
+            passwordHash: hashedPassword,
+            firstName,
+            lastName,
+            phone,
+            documentNumber,
+            hasInsurance: req.body.hasInsurance,
+            insuranceProvider: req.body.insuranceProvider,
+            insuranceNumber: req.body.insuranceNumber,
           });
+          if (pendingClaim.status === 'claim_conflict') return patientClaimConflictResponse(res);
+          return res.status(200).json(pendingClaimResponse({
+            userId: manualPatient.id,
+            email,
+            firstName,
+            lastName,
+            role,
+            verificationEmailSent: pendingClaim.verificationEmailSent,
+          }));
         }
       }
 
@@ -695,8 +755,7 @@ export const register = async (req: Request, res: Response) => {
         return requestResult.rows[0];
       });
 
-      const token = generateToken({ id: userId, email, role: UserRole.DOCTOR });
-      setAuthCookie(res, token);
+      const verificationEmailSent = await issueVerificationToken({ id: userId, email, firstName });
       notifyDoctorRequestTelegram({
         firstName,
         lastName,
@@ -729,7 +788,8 @@ export const register = async (req: Request, res: Response) => {
             lastName,
             role: 'doctor',
           },
-          token,
+          requiresEmailVerification: true,
+          verificationEmailSent,
           request: result,
         },
       });
@@ -742,50 +802,32 @@ export const register = async (req: Request, res: Response) => {
 
     // If patient, first try to claim a manual profile created in clinic.
     if (role === 'patient') {
-      const claimed = await transaction(async (client) => {
-        const manualPatient = await findClaimableManualPatient(client, email, documentNumber, firstName, lastName, req.body.insuranceNumber, req.body.insuranceProvider);
-        if (!manualPatient) return null;
-
-        const emailInUse = await client.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND id <> $2', [email, manualPatient.id]);
-        if ((emailInUse.rowCount || 0) > 0) return null;
-
-        await client.query(
-          `UPDATE users
-           SET email = $1, password = $2, first_name = $3, last_name = $4, phone = COALESCE($5, phone), is_active = true, updated_at = NOW()
-           WHERE id = $6`,
-          [email, hashedPassword, firstName, lastName, phone || null, manualPatient.id]
-        );
-        await client.query(
-          `UPDATE patients
-           SET account_claimed_at = NOW(),
-               document_number = COALESCE(NULLIF($1, ''), document_number),
-               has_insurance = COALESCE($2, has_insurance),
-               insurance_provider = COALESCE(NULLIF($3, ''), insurance_provider),
-               insurance_number = COALESCE(NULLIF($4, ''), insurance_number)
-           WHERE id = $5`,
-          [String(documentNumber || '').trim(), req.body.hasInsurance ? true : null, String(req.body.insuranceProvider || '').trim(), String(req.body.insuranceNumber || '').trim(), manualPatient.id]
-        );
-        return manualPatient;
-      });
-
-      if (claimed) {
-        const token = generateToken({ id: claimed.id, email, role });
-        setAuthCookie(res, token);
-        return res.status(200).json({
-          success: true,
-            message: 'Cuenta de paciente vinculada con el registro clínico existente.',
-          data: {
-            user: {
-              id: claimed.id,
-              email,
-              firstName,
-              lastName,
-              role,
-            },
-            token,
-            linkedExistingPatient: true,
-          },
-        });
+      const manualPatient = await findClaimableManualPatient(email, documentNumber, firstName, lastName, req.body.insuranceNumber, req.body.insuranceProvider);
+      if (manualPatient) {
+        const emailInUse = await queryOne('SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND id <> $2', [email, manualPatient.id]);
+        if (!emailInUse) {
+          const pendingClaim = await deferPatientClaim({
+            userId: manualPatient.id,
+            email,
+            passwordHash: hashedPassword,
+            firstName,
+            lastName,
+            phone,
+            documentNumber,
+            hasInsurance: req.body.hasInsurance,
+            insuranceProvider: req.body.insuranceProvider,
+            insuranceNumber: req.body.insuranceNumber,
+          });
+          if (pendingClaim.status === 'claim_conflict') return patientClaimConflictResponse(res);
+          return res.status(200).json(pendingClaimResponse({
+            userId: manualPatient.id,
+            email,
+            firstName,
+            lastName,
+            role,
+            verificationEmailSent: pendingClaim.verificationEmailSent,
+          }));
+        }
       }
     }
 
@@ -810,13 +852,11 @@ export const register = async (req: Request, res: Response) => {
       );
     }
 
-    // Generate token
-    const token = generateToken({ id: userId, email, role });
-    setAuthCookie(res, token);
+    const verificationEmailSent = await issueVerificationToken({ id: userId, email, firstName });
 
     res.status(201).json({
       success: true,
-      message: 'User registered successfully',
+      message: 'User registered successfully. Verifica tu correo para activar la cuenta.',
       data: {
         user: {
           id: userId,
@@ -825,7 +865,8 @@ export const register = async (req: Request, res: Response) => {
           lastName,
           role,
         },
-        token,
+        requiresEmailVerification: true,
+        verificationEmailSent,
       },
     });
   } catch (error: any) {
@@ -848,57 +889,46 @@ export const requestPasswordRecovery = async (req: Request, res: Response) => {
   }
 
   const email = String(req.body.email || '').trim().toLowerCase();
-  const requestKey = `${getRequestAddress(req)}:${email}`;
-  if (!canRequestPasswordRecovery(requestKey)) {
-    return res.status(429).json({
-      success: false,
-      message: 'Has realizado demasiadas solicitudes. Intenta nuevamente más tarde.',
-    });
+  try {
+    // La respuesta es idéntica exista o no la cuenta: no se filtra qué correos
+    // están registrados ni se envían datos personales a los administradores.
+    await requestPasswordReset(email, getRequestAddress(req));
+  } catch (error: any) {
+    console.error('Password reset request error:', error);
   }
 
+  return res.json({
+    success: true,
+    message: 'Si el correo está registrado, enviamos un enlace para restablecer la contraseña. Revisá tu bandeja de entrada (y la carpeta de spam).',
+  });
+};
+
+/** Consume el token enviado por correo y define la nueva contraseña. */
+export const resetPassword = async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ success: false, errors: errors.array() });
+  }
+
+  const token = String(req.body.token || '').trim();
+  const password = String(req.body.password || '');
+
   try {
-    const user = await queryOne(
-      `SELECT id, email, first_name, last_name, phone, role
-       FROM users
-       WHERE LOWER(email) = LOWER($1)
-       LIMIT 1`,
-      [email]
-    );
-
-    const accountExists = Boolean(user);
-    const recoveryRequestId = uuidv4();
-    const name = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : 'No registrado';
-    const phone = user?.phone || 'No registrado';
-    const title = accountExists ? 'Solicitud de recuperación de contraseña' : 'Solicitud de recuperación de usuario no registrado';
-    const message = accountExists
-      ? `El paciente ${name} solicitó ayuda para recuperar su contraseña. Correo: ${user.email}. Teléfono: ${phone}. Contacta al paciente para validar su identidad y asistirlo.`
-      : `Se solicitó recuperar una cuenta que no existe. Correo indicado: ${email}. La pantalla ofrecerá el registro al usuario.`;
-
-    const admins = await query(
-      `SELECT id FROM users WHERE role = 'admin' AND COALESCE(is_active, true) = true`
-    );
-    await Promise.all(
-      admins.rows.map((admin: { id: string }) => notifyUser(admin.id, {
-        title,
-        message,
-        type: 'password_recovery_request',
-        entityType: 'password_recovery_request',
-        entityId: recoveryRequestId,
-        priority: 'high',
-        url: '/admin/users',
-      }))
-    );
-
+    const changed = await resetPasswordWithToken(token, password);
+    if (!changed) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_RESET_TOKEN',
+        message: 'El enlace no es válido o venció. Solicitá uno nuevo.',
+      });
+    }
     return res.json({
       success: true,
-      data: { accountExists },
-      message: accountExists
-        ? 'La solicitud fue enviada a los administradores. Ellos se pondrán en contacto contigo.'
-        : 'No encontramos una cuenta con ese correo. Puedes registrarte para crear una cuenta.',
+      message: 'Contraseña actualizada. Iniciá sesión con tu nueva contraseña.',
     });
   } catch (error: any) {
-    console.error('Password recovery request error:', error);
-    return res.status(500).json({ success: false, message: 'No se pudo procesar la solicitud.' });
+    console.error('Password reset error:', error);
+    return res.status(500).json({ success: false, message: 'No se pudo restablecer la contraseña.' });
   }
 };
 
@@ -915,14 +945,15 @@ export const login = async (req: Request, res: Response) => {
     const { email: rawEmail, password } = req.body;
     const email = String(rawEmail || '').trim().toLowerCase();
     const security = await getSettings('security');
-    const attempt = failedLogins.get(email);
-    if (attempt?.blockedUntil && attempt.blockedUntil > Date.now()) {
+    const attemptKey = buildLoginAttemptKey(email, getRequestAddress(req));
+    const blockedUntil = await getLoginBlock(attemptKey);
+    if (blockedUntil) {
       return res.status(429).json({ success: false, message: 'Demasiados intentos. Intenta nuevamente más tarde.' });
     }
 
     // Find user
     const user = await queryOne(
-      'SELECT id, email, password, first_name, last_name, role FROM users WHERE LOWER(email) = LOWER($1)',
+      'SELECT id, email, password, first_name, last_name, role, email_verified_at FROM users WHERE LOWER(email) = LOWER($1)',
       [email]
     );
 
@@ -938,6 +969,15 @@ export const login = async (req: Request, res: Response) => {
         });
       }
 
+      const pendingPatientClaim = await getPendingPatientClaimByEmail(email);
+      if (pendingPatientClaim) {
+        return res.status(403).json({
+          success: false,
+          code: 'EMAIL_NOT_VERIFIED',
+          message: 'Tu correo electrónico todavía no está verificado. Abre el enlace que enviamos a tu correo para activar la cuenta.',
+        });
+      }
+
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password',
@@ -947,19 +987,26 @@ export const login = async (req: Request, res: Response) => {
     // Compare password
     const isPasswordValid = await comparePassword(password, user.password);
     if (!isPasswordValid) {
-      const count = (attempt?.count || 0) + 1;
       const max = Number(security.maxLoginAttempts) || 5;
-      failedLogins.set(email, { count, blockedUntil: count >= max ? Date.now() + 15 * 60 * 1000 : undefined });
+      await registerFailedAttempt(attemptKey, max);
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password',
       });
     }
-    failedLogins.delete(email);
+    await clearLoginAttempts(attemptKey);
+
+    if (!user.email_verified_at && (user.role === 'patient' || user.role === 'doctor')) {
+      return res.status(403).json({
+        success: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Tu correo electrónico todavía no está verificado. Abre el enlace que enviamos a tu correo para activar la cuenta.',
+      });
+    }
 
     // Generate token
     const sessionMinutes = Number(security.sessionTimeout) || 30;
-    const token = generateToken({ id: user.id, email: user.email, role: user.role }, `${sessionMinutes}m`);
+    const token = generateToken({ id: user.id, email: user.email, role: user.role, emailVerified: true }, `${sessionMinutes}m`);
     setAuthCookie(res, token, sessionMinutes);
 
     res.json({
@@ -989,9 +1036,18 @@ export const login = async (req: Request, res: Response) => {
 };
 
 /**
- * Logout (client-side mostly)
+ * Logout: revoca el token en el servidor y borra la cookie de sesión.
+ * Antes solo se limpiaba la cookie en el cliente y el JWT seguía siendo válido.
  */
-export const logout = (req: Request, res: Response) => {
+export const logout = async (req: Request, res: Response) => {
+  try {
+    if (req.user?.jti) {
+      const expiresAt = req.user.exp ? new Date(req.user.exp * 1000) : new Date(Date.now() + 60 * 60 * 1000);
+      await revokeSession(req.user.jti, req.user.id, expiresAt);
+    }
+  } catch (error) {
+    console.error('Logout revocation error:', error);
+  }
   clearAuthCookie(res);
   res.json({
     success: true,
@@ -1012,7 +1068,7 @@ export const getCurrentUser = async (req: Request, res: Response) => {
     }
 
     const user = await queryOne(
-      `SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.avatar,
+      `SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.avatar, u.email_verified_at,
               CASE WHEN u.role = 'doctor' THEN COALESCE(d.is_verified, false) ELSE true END AS doctor_verified
        FROM users u
        LEFT JOIN doctors d ON d.id = u.id

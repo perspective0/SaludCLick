@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
-import { query, queryOne, queryMany } from '../db';
+import {query, queryOne, queryMany} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import { auditClinicalAction } from '../utils/audit';
+import { userCanAccessPatient } from '../repositories/clinicalAccessRepository';
 
 function parseVitalNumber(value: any) {
   if (value === undefined || value === null || value === '') return null;
@@ -66,8 +68,8 @@ function hasUsefulVitalSigns(payload: any = {}) {
 }
 
 async function ensureMedicalRecordColumns() {
-  await query('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
-  await query('ALTER TABLE patient_diagnoses ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+  await queryOnce('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+  await queryOnce('ALTER TABLE patient_diagnoses ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
 }
 
 /**
@@ -182,9 +184,11 @@ export const getPatientMedicalHistory = async (req: Request, res: Response) => {
     const { page = 1, limit = 20 } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
 
-    // Verify access
-    if (req.user?.role === 'patient' && req.user?.id !== patientId) {
-      return res.status(403).json({ success: false, message: 'Unauthorized' });
+    // Verify access: patients only their own history, doctors only their
+    // patients, secretaries only patients of their assigned doctor.
+    const canAccess = await userCanAccessPatient(req.user, patientId);
+    if (!canAccess) {
+      return res.status(403).json({ success: false, message: 'Unauthorized patient access' });
     }
 
     const records = await queryMany(
@@ -279,9 +283,11 @@ export const getPatientPrescriptions = async (req: Request, res: Response) => {
     const { status, page = 1, limit = 20 } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
 
-    // Verify access
-    if (req.user?.role === 'patient' && req.user?.id !== patientId) {
-      return res.status(403).json({ success: false, message: 'Unauthorized' });
+    // Verify access: patients only their own prescriptions, doctors only their
+    // patients, secretaries only patients of their assigned doctor.
+    const canAccess = await userCanAccessPatient(req.user, patientId);
+    if (!canAccess) {
+      return res.status(403).json({ success: false, message: 'Unauthorized patient access' });
     }
 
     let sql = `

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { feedbackAPI } from '@/utils/api';
+import { feedbackAPI, signOut } from '@/utils/api';
 import {
   AlertCircle,
   Archive,
@@ -133,8 +133,7 @@ export default function AdminFeedbackPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

@@ -17,6 +17,7 @@ import {
   getMyQueue,
 } from '../controllers/appointmentController';
 import { authMiddleware, roleMiddleware } from '../middleware/auth';
+import { requireVerifiedEmail } from '../middleware/emailVerification';
 
 const router = Router();
 
@@ -27,6 +28,7 @@ const router = Router();
 router.post(
   '/',
   authMiddleware,
+  requireVerifiedEmail,
   roleMiddleware(['patient', 'doctor', 'secretary']),
   [
     body('doctorId').notEmpty(),
@@ -40,35 +42,35 @@ router.post(
  * GET /api/appointments
  * Get user's appointments
  */
-router.get('/', authMiddleware, getAppointments);
+router.get('/', authMiddleware, requireVerifiedEmail, getAppointments);
 
-router.get('/queue', authMiddleware, roleMiddleware(['doctor', 'secretary', 'admin']), getQueue);
-router.post('/queue/call-next', authMiddleware, roleMiddleware(['doctor', 'secretary', 'admin']), callNextInQueue);
-router.get('/queue/my', authMiddleware, roleMiddleware(['patient']), getMyQueue);
-router.post('/:id/check-in', authMiddleware, roleMiddleware(['doctor', 'secretary', 'admin']), checkInAppointment);
-router.put('/:id/queue-status', authMiddleware, roleMiddleware(['doctor', 'secretary', 'admin']), updateQueueStatus);
+router.get('/queue', authMiddleware, requireVerifiedEmail, roleMiddleware(['doctor', 'secretary', 'admin']), getQueue);
+router.post('/queue/call-next', authMiddleware, requireVerifiedEmail, roleMiddleware(['doctor', 'secretary', 'admin']), callNextInQueue);
+router.get('/queue/my', authMiddleware, requireVerifiedEmail, roleMiddleware(['patient']), getMyQueue);
+router.post('/:id/check-in', authMiddleware, requireVerifiedEmail, roleMiddleware(['doctor', 'secretary', 'admin']), checkInAppointment);
+router.put('/:id/queue-status', authMiddleware, requireVerifiedEmail, roleMiddleware(['doctor', 'secretary', 'admin']), updateQueueStatus);
 
-router.get('/teleconsulta/:roomId', authMiddleware, getTeleconsultationRoom);
-router.get('/teleconsulta/:roomId/signals', authMiddleware, getTeleconsultationSignals);
-router.post('/teleconsulta/:roomId/signals', authMiddleware, postTeleconsultationSignal);
+router.get('/teleconsulta/:roomId', authMiddleware, requireVerifiedEmail, getTeleconsultationRoom);
+router.get('/teleconsulta/:roomId/signals', authMiddleware, requireVerifiedEmail, getTeleconsultationSignals);
+router.post('/teleconsulta/:roomId/signals', authMiddleware, requireVerifiedEmail, postTeleconsultationSignal);
 
 /**
  * DELETE /api/appointments/:id
  * Cancel appointment
  */
-router.delete('/:id', authMiddleware, cancelAppointment);
+router.delete('/:id', authMiddleware, requireVerifiedEmail, cancelAppointment);
 
 /**
  * GET /api/appointments/:id
  * Get single appointment
  */
-router.get('/:id', authMiddleware, getAppointmentById);
+router.get('/:id', authMiddleware, requireVerifiedEmail, getAppointmentById);
 
 /**
  * PUT /api/appointments/:id
  * Update / reschedule appointment
  */
-router.put('/:id', authMiddleware, updateAppointment);
+router.put('/:id', authMiddleware, requireVerifiedEmail, updateAppointment);
 
 /**
  * GET /api/appointments/:doctorId/available-slots

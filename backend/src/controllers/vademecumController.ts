@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { query, queryMany, queryOne } from '../db';
+import {query, queryMany, queryOne} from '../db';
+import { queryOnce } from '../db/once';
 import { auditClinicalAction } from '../utils/audit';
 import { fail, ok, created } from '../utils/apiResponse';
 import { isUuid } from '../validators/commonValidators';
@@ -11,7 +12,7 @@ const allowedSeverities = ['baja', 'media', 'alta', 'critica'];
 let vademecumReady: Promise<void> | null = null;
 
 async function initializeVademecumTables() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS medicamentos_vademecum (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       nombre_comercial VARCHAR(180) NOT NULL,
@@ -34,7 +35,7 @@ async function initializeVademecumTables() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS medicamento_posologias (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       medicamento_id UUID NOT NULL REFERENCES medicamentos_vademecum(id) ON DELETE CASCADE,
@@ -49,7 +50,7 @@ async function initializeVademecumTables() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS medicamento_advertencias (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       medicamento_id UUID NOT NULL REFERENCES medicamentos_vademecum(id) ON DELETE CASCADE,
@@ -63,7 +64,7 @@ async function initializeVademecumTables() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS doctor_medicamento_favoritos (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
@@ -72,7 +73,7 @@ async function initializeVademecumTables() {
       UNIQUE (doctor_id, medicamento_id)
     )
   `);
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS medicamento_prescription_history (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
@@ -82,8 +83,8 @@ async function initializeVademecumTables() {
       fecha_prescripcion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_medicamentos_vademecum_active_rd ON medicamentos_vademecum(activo, disponible_rd)');
-  await query('CREATE INDEX IF NOT EXISTS idx_medicamentos_vademecum_search ON medicamentos_vademecum USING gin(to_tsvector(\'spanish\', COALESCE(search_text, \'\')))');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_medicamentos_vademecum_active_rd ON medicamentos_vademecum(activo, disponible_rd)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_medicamentos_vademecum_search ON medicamentos_vademecum USING gin(to_tsvector(\'spanish\', COALESCE(search_text, \'\')))');
   await query(`
     DELETE FROM medicamentos_vademecum a
     USING medicamentos_vademecum b
@@ -93,7 +94,7 @@ async function initializeVademecumTables() {
       AND COALESCE(LOWER(a.concentracion), '') = COALESCE(LOWER(b.concentracion), '')
       AND COALESCE(LOWER(a.forma_farmaceutica), '') = COALESCE(LOWER(b.forma_farmaceutica), '')
   `).catch(() => null);
-  await query(`
+  await queryOnce(`
     CREATE UNIQUE INDEX IF NOT EXISTS uq_medicamentos_vademecum_identity
     ON medicamentos_vademecum (
       LOWER(nombre_comercial),

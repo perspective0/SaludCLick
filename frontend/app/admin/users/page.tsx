@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { adminAPI, saveToken } from '@/utils/api';
+import { adminAPI, signOut } from '@/utils/api';
 import { maskPhone } from '@/utils/inputMasks';
 import { useI18n } from '@/i18n';
 import { 
@@ -180,7 +180,6 @@ export default function AdminUsersPage() {
       setSelectedUser(null);
       const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
       if (currentUser?.id === selectedUser.id && response?.data?.token) {
-        saveToken(response.data.token);
         const nextUser = { ...currentUser, ...editForm, role: response.data.role || editForm.role };
         localStorage.setItem('user', JSON.stringify(nextUser));
         router.replace(response.data.role === 'doctor' ? '/doctor/dashboard' : response.data.role === 'patient' ? '/patient/dashboard' : response.data.role === 'secretary' ? '/secretary/dashboard' : '/admin/dashboard');
@@ -241,8 +240,7 @@ export default function AdminUsersPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

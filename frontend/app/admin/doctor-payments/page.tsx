@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { adminAPI } from '@/utils/api';
+import { adminAPI, signOut } from '@/utils/api';
 import { formatDoctorName } from '@/utils/names';
 import {
   AlertCircle,
@@ -142,8 +142,7 @@ export default function DoctorPaymentsPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

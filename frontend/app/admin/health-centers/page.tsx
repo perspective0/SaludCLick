@@ -5,7 +5,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import NotificationBell from '@/components/NotificationBell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { adminAPI } from '@/utils/api';
+import { adminAPI, signOut } from '@/utils/api';
 import { maskPhone, maskPostalCode } from '@/utils/inputMasks';
 import { 
   Building2, 
@@ -205,8 +205,7 @@ export default function AdminHealthCentersPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

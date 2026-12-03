@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authMiddleware, roleMiddleware } from '../middleware/auth';
+import { requireVerifiedEmail } from '../middleware/emailVerification';
 import {
   confirmPatientAppointment,
   getPatientAppointments,
@@ -14,7 +15,7 @@ import {
 
 const router = Router();
 
-router.use(authMiddleware, roleMiddleware(['patient']));
+router.use(authMiddleware, requireVerifiedEmail, roleMiddleware(['patient']));
 
 router.get('/dashboard', getPatientDashboard);
 router.get('/location/reverse', reverseGeocodePatientLocation);

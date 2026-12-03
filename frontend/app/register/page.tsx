@@ -46,6 +46,81 @@ const especialidades = [
   'Otra especialidad'
 ];
 
+function VerificationNotice({ email, initiallySent }: { email: string; initiallySent: boolean }) {
+  const [resending, setResending] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [resendError, setResendError] = useState('');
+
+  const handleResend = async () => {
+    setResending(true);
+    setFeedback('');
+    setResendError('');
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || '/api'}/auth/resend-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json().catch(() => ({}) as any);
+      if (!response.ok) throw new Error(data?.message || 'No se pudo reenviar el correo.');
+      setFeedback(data?.message || 'Te enviamos un nuevo enlace de verificación.');
+    } catch (err: any) {
+      setResendError(err?.message || 'No se pudo reenviar el correo.');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 text-center">
+        <Link href="/">
+          <Image src="/saludclick.png" alt="SaludClick" width={180} height={58} priority className="h-12 w-auto mx-auto mb-6" />
+        </Link>
+
+        <div className="inline-flex p-3 bg-blue-100 rounded-full mb-4">
+          <Mail className="w-6 h-6 text-blue-600" />
+        </div>
+
+        <h1 className="text-2xl font-bold text-gray-900">Revisá tu correo</h1>
+        <p className="text-gray-600 mt-2 text-sm">
+          Te enviamos un enlace de verificación a <span className="font-semibold text-gray-900">{email}</span>.
+          {' '}Abrí ese enlace para activar tu cuenta.
+        </p>
+        <p className="text-gray-500 text-xs mt-3">
+          El enlace vence en 24 horas. Si no lo ves, revisá la carpeta de spam.
+        </p>
+
+        {!initiallySent && (
+          <p className="mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+            No pudimos confirmar el envío del primer correo. Solicitá uno nuevo con el botón de abajo.
+          </p>
+        )}
+
+        {feedback && <p className="mt-4 text-sm text-green-700">{feedback}</p>}
+        {resendError && <p className="mt-4 text-sm text-red-700">{resendError}</p>}
+
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={resending}
+          className="mt-6 w-full border-2 border-blue-200 text-blue-700 py-3 rounded-xl font-semibold hover:bg-blue-50 transition-all disabled:opacity-50"
+        >
+          {resending ? 'Reenviando...' : 'Reenviar correo de verificación'}
+        </button>
+
+        <Link
+          href="/login"
+          className="mt-3 w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-white py-3 rounded-xl font-semibold hover:shadow-lg transition-all"
+        >
+          Ir a iniciar sesión
+          <ArrowRight className="w-5 h-5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function RegisterPage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50" />}>
@@ -99,6 +174,7 @@ function RegisterContent() {
   const [error, setError] = useState('');
   const [passwordStrength, setPasswordStrength] = useState(0);
   const [healthCenters, setHealthCenters] = useState<any[]>([]);
+  const [verification, setVerification] = useState<{ email: string; sent: boolean } | null>(null);
 
   useEffect(() => {
     async function loadHealthCenters() {
@@ -239,12 +315,13 @@ function RegisterContent() {
 
       const data = await response.json();
 
+      if (data.data?.requiresEmailVerification) {
+        setVerification({ email: formData.email, sent: Boolean(data.data.verificationEmailSent) });
+        return;
+      }
+
       if (data.data?.user) {
-        if (data.data.token) {
-          localStorage.setItem('token', data.data.token);
-        } else {
-          localStorage.removeItem('token');
-        }
+        // La sesión vive en la cookie HttpOnly; aquí solo se cachea el perfil.
         localStorage.setItem('user', JSON.stringify(data.data.user));
         const role = data.data.user?.role;
         const defaultRoute =
@@ -268,6 +345,10 @@ function RegisterContent() {
       setLoading(false);
     }
   };
+
+  if (verification) {
+    return <VerificationNotice email={verification.email} initiallySent={verification.sent} />;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex">

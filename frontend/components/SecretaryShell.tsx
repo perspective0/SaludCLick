@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { CalendarCheck, Clock3, Home, LogOut, Menu, X } from 'lucide-react';
 import NotificationBell from './NotificationBell';
+import { signOut } from '@/utils/api';
 
 const navItems = [
   { href: '/secretary/dashboard', label: 'Dashboard', icon: Home },
@@ -28,8 +29,7 @@ export default function SecretaryShell({ title, subtitle, children }: { title: s
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

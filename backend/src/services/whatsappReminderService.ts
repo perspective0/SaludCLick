@@ -1,4 +1,5 @@
-import { query, queryOne } from '../db';
+import {query, queryOne} from '../db';
+import { queryOnce } from '../db/once';
 import { sendAppointmentReminderWhatsApp } from './whatsappNotifications';
 
 type ReminderType = 'appointment_24h' | 'appointment_2h';
@@ -19,11 +20,11 @@ type ReminderCandidate = {
 let reminderTimer: NodeJS.Timeout | null = null;
 
 async function ensureWhatsAppReminderTable() {
-  await query(
+  await queryOnce(
     'ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_reminders_enabled BOOLEAN NOT NULL DEFAULT false'
   );
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_consent_at TIMESTAMPTZ');
-  await query(`
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_consent_at TIMESTAMPTZ');
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS whatsapp_reminder_deliveries (
       appointment_id UUID NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
       reminder_type VARCHAR(40) NOT NULL,

@@ -1,35 +1,21 @@
-version: '3.8'
-
 services:
-  # PostgreSQL Database
   postgres:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: saludclick_db
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: saludclick
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en el entorno}
+      POSTGRES_DB: ${POSTGRES_DB:-saludclick}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Redis (optional, for caching/sessions)
-  redis:
-    image: redis:7-alpine
-    container_name: saludclick_redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-
-  # Backend API
   backend:
     build:
       context: ./backend
@@ -38,45 +24,31 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - ./backend/.env
     environment:
-      - DATABASE_URL=postgresql://postgres:password@postgres:5432/saludclick
-      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
-      - NODE_ENV=development
+      - DATABASE_URL=${DATABASE_URL:?define DATABASE_URL en el entorno}
+      - JWT_SECRET=${JWT_SECRET:?define JWT_SECRET en el entorno}
+      - NODE_ENV=production
       - PORT=5000
-      - FRONTEND_URL=http://localhost:3000
-      - JITSI_DOMAIN=${JITSI_DOMAIN:-meet.jit.si}
-      - JITSI_APP_ID=${JITSI_APP_ID:-}
-      - JITSI_JWT_SECRET=${JITSI_JWT_SECRET:-}
-      - JITSI_JWT_AUD=${JITSI_JWT_AUD:-jitsi}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
     ports:
       - "5000:5000"
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
-      - backend_uploads:/app/uploads
-    command: npm run dev
 
-  # Frontend
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile.dev
+      dockerfile: Dockerfile
     container_name: saludclick_frontend
+    depends_on:
+      - backend
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:5000/api
-      - NEXTAUTH_URL=http://localhost:3000
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:5000/api}
     ports:
       - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
-    command: npm run dev
 
 volumes:
   postgres_data:
-  redis_data:
-  backend_uploads:
 
 networks:
   default:

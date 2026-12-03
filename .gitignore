@@ -55,6 +55,10 @@ backend/uploads/*
 # Descarga local de Evolution API (no forma parte de SaludClick)
 /evolution-api-*/
 
-# Package lock files (optional, depends on your preference)
-package-lock.json
-yarn.lock
+# Se versionan los lockfiles: CI usa `npm ci` y auditorías reproducibles.
+# Respaldos locales de builds de Next.js
+frontend/.next-*/
+**/.next-*/
+
+# Salidas locales de herramientas
+/brag-output/

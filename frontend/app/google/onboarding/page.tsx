@@ -1,9 +1,9 @@
 'use client';
 
-import { FormEvent, Suspense, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { FormEvent, Suspense, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, ShieldCheck, Sparkles, Stethoscope, UserRound } from 'lucide-react';
-import { authAPI, saveToken } from '@/utils/api';
+import { authAPI } from '@/utils/api';
 import { useAuthStore } from '@/store';
 import { useI18n } from '@/i18n';
 
@@ -13,11 +13,9 @@ export default function GoogleOnboardingPage() {
 
 function GoogleOnboardingContent() {
   const router = useRouter();
-  const params = useSearchParams();
   const setUser = useAuthStore((state) => state.setUser);
   const { locale } = useI18n();
   const en = locale === 'en';
-  const token = useMemo(() => params.get('token') || '', [params]);
   const [loadingRole, setLoadingRole] = useState<'patient' | 'doctor' | ''>('');
   const [doctorFormOpen, setDoctorFormOpen] = useState(false);
   const [doctorDetails, setDoctorDetails] = useState({ phone: '', exequatur: '', specialty: '' });
@@ -29,18 +27,12 @@ function GoogleOnboardingContent() {
       setError('');
       return;
     }
-    if (!token) {
-      setError(en ? 'Your Google session expired. Please sign in again.' : 'La sesión de Google expiró. Vuelve a iniciar sesión.');
-      return;
-    }
-
     setLoadingRole(role);
     setError('');
     try {
-      const response = await authAPI.completeGoogleRegistration(token, role, role === 'doctor' ? doctorDetails : undefined);
+      const response = await authAPI.completeGoogleRegistration(role, role === 'doctor' ? doctorDetails : undefined);
       const user = response.data?.user;
       if (!user) throw new Error(en ? 'The account could not be created.' : 'No se pudo crear la cuenta.');
-      if (response.data.token) saveToken(response.data.token);
       setUser(user);
       localStorage.setItem('user', JSON.stringify(user));
       router.replace(role === 'doctor' ? '/doctor/pending-approval' : '/patient/dashboard');

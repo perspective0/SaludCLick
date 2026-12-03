@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
-import { query, queryOne, queryMany } from '../db';
+import {query, queryOne, queryMany} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 
 async function ensureReviewsTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS reviews (
       id UUID PRIMARY KEY,
       patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -14,8 +15,8 @@ async function ensureReviewsTable() {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_reviews_doctor ON reviews(doctor_id)').catch(() => null);
-  await query('CREATE INDEX IF NOT EXISTS idx_reviews_patient ON reviews(patient_id)').catch(() => null);
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_reviews_doctor ON reviews(doctor_id)').catch(() => null);
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_reviews_patient ON reviews(patient_id)').catch(() => null);
 }
 
 /**

@@ -21,9 +21,25 @@ const transporter = isConfigured
     })
   : null;
 
-export async function sendEmail(options: { to: string; subject: string; text: string; html?: string }) {
+export type EmailAttachment = {
+  filename: string;
+  path?: string;
+  cid?: string;
+  content?: Buffer | string;
+};
+
+/**
+ * Envía un correo. Devuelve true solo cuando el servidor SMTP aceptó el mensaje.
+ */
+export async function sendEmail(options: {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  attachments?: EmailAttachment[];
+}): Promise<boolean> {
   const settings = await getSettings('notifications');
-  if (!settings.emailNotifications) return;
+  if (!settings.emailNotifications) return false;
   const configuredHost = settings.smtpHost || smtpHost;
   const configuredPort = Number(settings.smtpPort || smtpPort);
   const configuredUser = settings.smtpUser || smtpUser;
@@ -34,7 +50,7 @@ export async function sendEmail(options: { to: string; subject: string; text: st
     : transporter;
   if (!activeTransporter || !configuredFrom) {
     console.log('SMTP no configurado, no se envía email:', options.subject, options.to);
-    return;
+    return false;
   }
 
   await activeTransporter.sendMail({
@@ -43,7 +59,10 @@ export async function sendEmail(options: { to: string; subject: string; text: st
     subject: options.subject,
     text: options.text,
     html: options.html,
+    attachments: options.attachments,
   });
+
+  return true;
 }
 
 export async function sendAdminNotification(options: { subject: string; text: string }) {

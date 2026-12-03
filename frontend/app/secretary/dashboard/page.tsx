@@ -8,7 +8,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import DoctorShell from '@/components/DoctorShell';
 import ManualPatientModal, { emptyManualPatientForm } from '@/components/ManualPatientModal';
 import NotificationBell from '@/components/NotificationBell';
-import { appointmentAPI, doctorAPI, secretaryAPI } from '@/utils/api';
+import { appointmentAPI, doctorAPI, secretaryAPI, signOut } from '@/utils/api';
 import { getUserGreeting } from '@/utils/helpers';
 import { formatDoctorName } from '@/utils/names';
 import { maskPhone } from '@/utils/inputMasks';
@@ -311,8 +311,7 @@ export default function SecretaryDashboardPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

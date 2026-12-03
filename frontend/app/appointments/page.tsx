@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import DoctorShell from '@/components/DoctorShell';
-import { appointmentAPI, doctorAPI, secretaryAPI } from '@/utils/api';
+import { appointmentAPI, doctorAPI, secretaryAPI, signOut } from '@/utils/api';
 import { formatDoctorName } from '@/utils/names';
 import { useI18n } from '@/i18n';
 import { CalendarCheck, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, ExternalLink, FileText, Home, LogOut, MapPin, Menu, RotateCcw, Search, UserRound, Video, X, XCircle } from 'lucide-react';
@@ -306,8 +306,7 @@ export default function AppointmentsPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

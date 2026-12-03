@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/i18n';
 import NotificationBell from './NotificationBell';
+import { signOut } from '@/utils/api';
 import {
   BarChart3,
   Beaker,
@@ -53,8 +54,7 @@ export default function AdminSidebar() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

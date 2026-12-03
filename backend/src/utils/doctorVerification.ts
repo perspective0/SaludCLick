@@ -1,4 +1,5 @@
-import { query } from '../db';
+import {query} from '../db';
+import { queryOnce } from '../db/once';
 
 export type DoctorVerificationInput = {
   firstName?: string;
@@ -21,7 +22,7 @@ export type DoctorVerificationResult = {
 const SNS_EXEQUATUR_URL = 'https://sns.gob.do/herramientas-de-consulta/consulta-de-exequatur/';
 
 export async function ensureDoctorVerificationColumns() {
-  await query(`
+  await queryOnce(`
     ALTER TABLE doctor_requests
       ADD COLUMN IF NOT EXISTS first_name VARCHAR(100),
       ADD COLUMN IF NOT EXISTS last_name VARCHAR(100),

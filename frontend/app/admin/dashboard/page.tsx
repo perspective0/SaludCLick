@@ -5,7 +5,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import NotificationBell from '@/components/NotificationBell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { adminAPI } from '@/utils/api';
+import { adminAPI, signOut } from '@/utils/api';
 import { getUserGreeting } from '@/utils/helpers';
 import { useI18n } from '@/i18n';
 import { 
@@ -161,8 +161,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

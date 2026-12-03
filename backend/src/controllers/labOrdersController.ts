@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { query, queryMany, queryOne } from '../db';
+import {query, queryMany, queryOne} from '../db';
+import { queryOnce } from '../db/once';
 import { doctorCanAccessPatient } from '../repositories/clinicalAccessRepository';
 import { isUuid } from '../validators/commonValidators';
 import { validateLabOrderInput } from '../validators/clinicalValidators';
@@ -38,7 +39,7 @@ const defaultStudyCatalog = [
 ];
 
 async function ensureStudyCatalogTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS study_catalog (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       name VARCHAR(255) NOT NULL UNIQUE,
@@ -51,8 +52,8 @@ async function ensureStudyCatalogTable() {
       CHECK (study_type IN ('laboratory', 'imaging', 'procedure'))
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_study_catalog_active ON study_catalog(is_active)');
-  await query('CREATE INDEX IF NOT EXISTS idx_study_catalog_type ON study_catalog(study_type)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_study_catalog_active ON study_catalog(is_active)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_study_catalog_type ON study_catalog(study_type)');
 
   for (const item of defaultStudyCatalog) {
     await query(
@@ -65,7 +66,7 @@ async function ensureStudyCatalogTable() {
 }
 
 async function ensureLabOrdersTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS lab_orders (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -90,9 +91,9 @@ async function ensureLabOrdersTable() {
       CHECK (priority IN ('routine', 'normal', 'urgent'))
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_lab_orders_patient ON lab_orders(patient_id)');
-  await query('CREATE INDEX IF NOT EXISTS idx_lab_orders_doctor ON lab_orders(doctor_id)');
-  await query('CREATE INDEX IF NOT EXISTS idx_lab_orders_code ON lab_orders(validation_code)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_lab_orders_patient ON lab_orders(patient_id)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_lab_orders_doctor ON lab_orders(doctor_id)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_lab_orders_code ON lab_orders(validation_code)');
   await query(`
     DO $$
     DECLARE constraint_name text;
@@ -112,22 +113,22 @@ async function ensureLabOrdersTable() {
       CHECK (order_type IN ('laboratory', 'imaging', 'procedure', 'referral', 'disability', 'certificate', 'medical_constancy'));
     END $$;
   `).catch(() => null);
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS cmd_number VARCHAR(80)').catch(() => null);
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_logo TEXT').catch(() => null);
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_seal TEXT').catch(() => null);
-  await query('ALTER TABLE lab_orders ADD COLUMN IF NOT EXISTS digital_seal_enabled BOOLEAN DEFAULT false').catch(() => null);
-  await query('ALTER TABLE lab_orders ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
-  await query('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS cmd_number VARCHAR(80)').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_logo TEXT').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS prescription_seal TEXT').catch(() => null);
+  await queryOnce('ALTER TABLE lab_orders ADD COLUMN IF NOT EXISTS digital_seal_enabled BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE lab_orders ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+  await queryOnce('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
   await ensureStudyCatalogTable();
   await ensureDocumentTemplatesTable();
 }
 
 async function ensureDocumentTemplatesTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS doctor_document_templates (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
@@ -142,8 +143,8 @@ async function ensureDocumentTemplatesTable() {
       UNIQUE (doctor_id, document_type, title, content)
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_doctor_document_templates_doctor ON doctor_document_templates(doctor_id)');
-  await query('CREATE INDEX IF NOT EXISTS idx_doctor_document_templates_type ON doctor_document_templates(document_type)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_doctor_document_templates_doctor ON doctor_document_templates(doctor_id)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_doctor_document_templates_type ON doctor_document_templates(document_type)');
 }
 
 function normalizeStudies(value: unknown) {

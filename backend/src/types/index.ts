@@ -119,6 +119,14 @@ export interface JWTPayload {
   id: string;
   email: string;
   role: UserRole;
+  // Estado de verificación firmado en el token (evita consultar la base en cada request).
+  emailVerified?: boolean;
+  // Identificador del token (permite revocarlo al cerrar sesión).
+  jti?: string;
+  // Tipo de token: sesión normal u onboarding de Google.
+  typ?: 'session' | 'onboarding';
+  iat?: number;
+  exp?: number;
 }
 
 // API Response

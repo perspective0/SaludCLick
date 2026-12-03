@@ -4,9 +4,18 @@ const CSRF_COOKIE = 'saludclick_csrf';
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // Google onboarding is authenticated by the short-lived, signed onboarding
 // token in the request body. There is no SaludClick session/CSRF cookie yet.
-const EXEMPT_PATHS = new Set(['/api/auth/login', '/api/auth/register', '/api/auth/password-recovery-request', '/api/auth/google/register']);
+const EXEMPT_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/password-recovery-request',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/auth/google/register',
+  '/api/auth/verify-email',
+  '/api/auth/resend-verification',
+]);
 const isProduction = process.env.NODE_ENV === 'production';
-const cookieSameSite = isProduction ? 'none' : 'lax';
+const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax') as 'lax' | 'strict' | 'none';
 
 export function getCookieValue(req: Request, name: string): string | null {
   const cookieHeader = req.headers.cookie;

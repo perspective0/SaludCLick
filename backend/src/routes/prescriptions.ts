@@ -9,6 +9,7 @@ import {
   verifyPrescription,
 } from '../controllers/prescriptionsController';
 import { authMiddleware } from '../middleware/auth';
+import { requireVerifiedEmail } from '../middleware/emailVerification';
 
 const router = Router();
 
@@ -16,21 +17,21 @@ const router = Router();
 router.get('/verify/:code', verifyPrescription);
 
 // POST /api/prescriptions - create prescription (doctor only)
-router.post('/', authMiddleware, createPrescription);
+router.post('/', authMiddleware, requireVerifiedEmail, createPrescription);
 
 // GET /api/prescriptions/patient/:patientId - get patient prescriptions
-router.get('/patient/:patientId', authMiddleware, getPatientPrescriptions);
+router.get('/patient/:patientId', authMiddleware, requireVerifiedEmail, getPatientPrescriptions);
 
 // GET /api/prescriptions/:id/print - print-ready prescription
-router.get('/:id/print', authMiddleware, getPrescriptionPrint);
+router.get('/:id/print', authMiddleware, requireVerifiedEmail, getPrescriptionPrint);
 
 // GET /api/prescriptions/:id/pdf - downloadable prescription PDF
-router.get('/:id/pdf', authMiddleware, getPrescriptionPdf);
+router.get('/:id/pdf', authMiddleware, requireVerifiedEmail, getPrescriptionPdf);
 
 // PUT /api/prescriptions/:id/cancel - cancel prescription
-router.put('/:id/cancel', authMiddleware, cancelPrescription);
+router.put('/:id/cancel', authMiddleware, requireVerifiedEmail, cancelPrescription);
 
 // GET /api/prescriptions/:id - get single prescription
-router.get('/:id', authMiddleware, getPrescriptionById);
+router.get('/:id', authMiddleware, requireVerifiedEmail, getPrescriptionById);
 
 export default router;

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import webpush from 'web-push';
-import { query, queryOne } from '../db';
+import {query, queryOne} from '../db';
+import { queryOnce } from '../db/once';
 import { auditClinicalAction } from '../utils/audit';
 import { processDueWhatsAppAppointmentReminders } from '../services/whatsappReminderService';
 
@@ -21,7 +22,7 @@ type PushSubscriptionPayload = {
 };
 
 async function ensureNotificationTables() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -35,7 +36,7 @@ async function ensureNotificationTables() {
     )
   `);
 
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS notifications (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id UUID REFERENCES users(id) ON DELETE CASCADE,

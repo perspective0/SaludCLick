@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { authAPI, saveToken } from '@/utils/api';
+import { authAPI } from '@/utils/api';
 
 function dashboardForRole(role: string) {
   if (role === 'doctor') return '/doctor/dashboard';
@@ -27,12 +27,6 @@ export default function ProtectedRoute({
 
     async function verifySession() {
       try {
-        const token = new URLSearchParams(window.location.search).get('token');
-        if (token) {
-          saveToken(token);
-          const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-          window.history.replaceState({}, document.title, cleanUrl);
-        }
         const response = await authAPI.me();
         const userData = response?.data;
 
@@ -70,7 +64,6 @@ export default function ProtectedRoute({
 
         if (active) setIsAuthorized(true);
       } catch (error) {
-        localStorage.removeItem('token');
         localStorage.removeItem('user');
         const redirect = `${window.location.pathname}${window.location.search}`;
         router.push(`/login?redirect=${encodeURIComponent(redirect)}`);

@@ -9,6 +9,7 @@ import { requestLogger } from './middleware/requestLogger';
 import { maintenanceMiddleware } from './middleware/runtimeSettings';
 import { authMiddleware } from './middleware/auth';
 import { csrfMiddleware } from './middleware/csrf';
+import { PostgresRateLimitStore } from './services/rateLimitStore';
 
 // Load environment variables
 dotenv.config();
@@ -34,7 +35,11 @@ import reviewRoutes from './routes/reviews';
 
 const app: Express = express();
 const uploadDir = process.env.UPLOAD_DIR || path.join(__dirname, '../uploads');
-if (appConfig.env === 'production') {
+if (process.env.TRUST_PROXY) {
+  const trusted = process.env.TRUST_PROXY;
+  app.set('trust proxy', trusted === 'true' ? 1 : Number(trusted) || trusted);
+} else if (appConfig.env === 'production') {
+  // Render/Vercel ponen un proxy por delante: sin esto req.ip es la IP del proxy.
   app.set('trust proxy', 1);
 }
 const allowedOrigins = new Set([
@@ -87,19 +92,36 @@ app.use(helmet({
 
 const isDev = appConfig.env !== 'production';
 
+// Rutas con riesgo de fuerza bruta: son las únicas que usan el almacén
+// compartido (un contador en PostgreSQL por petición).
+const SHARED_LIMIT_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/forgot-password',
+  '/api/auth/password-recovery-request',
+  '/api/auth/reset-password',
+]);
+
+// El límite general se queda en memoria: escribir en la base en cada petición
+// de toda la API es un costo desproporcionado para un límite antiabuso.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: isDev ? 1000 : 1000,
+  max: Number(process.env.API_RATE_LIMIT_MAX) || (isDev ? 1000 : 300),
   standardHeaders: true,
   legacyHeaders: false,
+  // Las rutas sensibles las cuenta `authLimiter`; así cada petición de login
+  // incrementa un solo limitador y no dos.
+  skip: (req: Request) => SHARED_LIMIT_PATHS.has(req.originalUrl.split('?')[0]),
   message: { success: false, message: 'Too many requests, please try again later.' }
 });
 
+// Login y recuperación de contraseña sí necesitan el contador compartido:
+// el límite debe valer para todo el despliegue, no por instancia.
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, 
-  max: isDev ? 1000 : 20,
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX) || (isDev ? 1000 : 20),
   standardHeaders: true,
   legacyHeaders: false,
+  store: new PostgresRateLimitStore('auth'),
   message: { success: false, message: 'Too many login attempts, please try again later.' }
 });
 
@@ -125,6 +147,9 @@ app.get('/api/health', (req: Request, res: Response) => {
 // Routes
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/password-recovery-request', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/doctors', doctorRoutes);
 app.use('/api/appointments', appointmentRoutes);
@@ -149,8 +174,8 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   res.status(err.status || 500).json({
     success: false,
     data: null,
-    error: process.env.NODE_ENV === 'development' ? err.message || err : 'Internal server error',
-    message: err.message || 'Internal server error',
+    error: process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message || err,
+    message: process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message || 'Internal server error',
     meta: undefined,
   });
 });

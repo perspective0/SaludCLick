@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { adminAPI } from '@/utils/api';
+import { adminAPI, signOut } from '@/utils/api';
 import { formatDoctorName } from '@/utils/names';
 
 type FeaturedDoctor = {
@@ -119,8 +119,7 @@ export default function FeaturedDoctorsPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

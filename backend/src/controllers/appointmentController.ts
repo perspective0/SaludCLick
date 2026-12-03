@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { body, validationResult } from 'express-validator';
-import { query, queryOne, queryMany, transaction } from '../db';
+import {query, queryOne, queryMany, transaction} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import { notifyAppointmentUsers, notifyUser } from './notificationController';
 import jwt from 'jsonwebtoken';
@@ -89,12 +90,12 @@ async function ensureAppointmentStatusValue(status?: string) {
 
 async function ensureQueueFields() {
   await ensureAppointmentStatusValue('waiting');
-  await query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS queue_number INTEGER').catch(() => null);
+  await queryOnce('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS queue_number INTEGER').catch(() => null);
   await query("ALTER TABLE appointments ADD COLUMN IF NOT EXISTS queue_status VARCHAR(30) DEFAULT 'not_checked_in'").catch(() => null);
-  await query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMP').catch(() => null);
-  await query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS called_at TIMESTAMP').catch(() => null);
-  await query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS started_at TIMESTAMP').catch(() => null);
-  await query('CREATE INDEX IF NOT EXISTS idx_appointments_queue ON appointments(doctor_id, appointment_date, health_center_id, queue_status, queue_number)').catch(() => null);
+  await queryOnce('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMP').catch(() => null);
+  await queryOnce('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS called_at TIMESTAMP').catch(() => null);
+  await queryOnce('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS started_at TIMESTAMP').catch(() => null);
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_appointments_queue ON appointments(doctor_id, appointment_date, health_center_id, queue_status, queue_number)').catch(() => null);
 }
 
 function todayISO() {
@@ -114,15 +115,15 @@ async function authorizeQueueDoctor(req: Request, doctorId: string) {
 }
 
 async function ensurePatientAppointmentFields() {
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)');
 }
 
 async function ensureAppointmentPriceFields() {
-  await query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS consultation_price DECIMAL(10, 2)').catch(() => null);
-  await query('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS insurance_price_applied BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS consultation_price DECIMAL(10, 2)').catch(() => null);
+  await queryOnce('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS insurance_price_applied BOOLEAN DEFAULT false').catch(() => null);
 }
 
 function createJitsiJwt(params: {

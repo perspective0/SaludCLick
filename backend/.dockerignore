@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+uploads
+logs
+*.log
+scripts
+tests
+.git
+.gitignore
+npm-debug.log*

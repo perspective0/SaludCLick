@@ -32,6 +32,11 @@ export async function query(text: string, params?: any[]) {
   }
 }
 
+/** Cierra el pool (fin de scripts y pruebas). */
+export async function closePool() {
+  await pool.end();
+}
+
 /**
  * Get a single row
  */

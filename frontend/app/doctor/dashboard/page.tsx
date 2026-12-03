@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { appointmentAPI, doctorAPI, notificationAPI, secretaryAPI } from '@/utils/api';
+import { appointmentAPI, doctorAPI, notificationAPI, secretaryAPI, signOut } from '@/utils/api';
 import { useI18n } from '@/i18n';
 import { formatDate, getUserGreeting } from '@/utils/helpers';
 import {
@@ -420,8 +420,7 @@ export default function DoctorDashboardPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

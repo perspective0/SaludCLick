@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { query, queryOne } from '../db';
+import {query, queryOne} from '../db';
+import { queryOnce } from '../db/once';
 
 function cleanText(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -8,7 +9,7 @@ function cleanText(value: unknown) {
 }
 
 async function ensureFeedbackTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS feedback_items (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id UUID REFERENCES users(id) ON DELETE SET NULL,

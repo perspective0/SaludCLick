@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { validationResult } from 'express-validator';
-import { query, queryMany, queryOne, transaction } from '../db';
+import {query, queryMany, queryOne, transaction} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import { auditClinicalAction } from '../utils/audit';
 import { doctorCanAccessPatient } from '../repositories/clinicalAccessRepository';
@@ -398,8 +399,8 @@ export const finalizeConsultationDraft = async (req: Request, res: Response) => 
     if (vitalError) return badRequest(res, vitalError);
     const normalizedVitals = normalizeVitalPayload(vitals);
     const icd10Code = soap.primaryDiagnosisIcd10 || soap.icd10Code || null;
-    await query('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
-    await query('ALTER TABLE patient_diagnoses ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+    await queryOnce('ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
+    await queryOnce('ALTER TABLE patient_diagnoses ADD COLUMN IF NOT EXISTS icd10_code VARCHAR(20)').catch(() => null);
 
     const result = await transaction(async (client) => {
       const recordId = uuidv4();

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { query, queryOne, queryMany, transaction } from '../db';
+import {query, queryOne, queryMany, transaction} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import { hashPassword } from '../utils/auth';
@@ -38,7 +39,7 @@ function uploadAvatarToCloudinary(buffer: Buffer, userId: string): Promise<strin
 }
 
 async function ensureDoctorProfileDocumentColumns() {
-  await query(`
+  await queryOnce(`
     ALTER TABLE doctors
       ADD COLUMN IF NOT EXISTS document_number VARCHAR(50),
       ADD COLUMN IF NOT EXISTS id_front_image TEXT,
@@ -52,13 +53,13 @@ async function ensureDoctorProfileDocumentColumns() {
 }
 
 async function ensureDoctorDisplayColumns() {
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS featured_on_home BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS featured_on_home BOOLEAN DEFAULT false').catch(() => null);
   await query("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS accepted_insurances TEXT[] DEFAULT '{}'").catch(() => null);
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS insured_consultation_price DECIMAL(10, 2)').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS insured_consultation_price DECIMAL(10, 2)').catch(() => null);
 }
 
 async function ensureReviewsTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS reviews (
       id UUID PRIMARY KEY,
       patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -72,14 +73,14 @@ async function ensureReviewsTable() {
 }
 
 async function ensureManualPatientColumns() {
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_by_doctor_id UUID REFERENCES doctors(id) ON DELETE SET NULL').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_at TIMESTAMP').catch(() => null);
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS account_claimed_at TIMESTAMP').catch(() => null);
-  await query(`
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_by_doctor_id UUID REFERENCES doctors(id) ON DELETE SET NULL').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS manual_patient_created_at TIMESTAMP').catch(() => null);
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS account_claimed_at TIMESTAMP').catch(() => null);
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS doctor_patient_links (
       doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
       patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -1047,7 +1048,7 @@ export const getHealthCenters = async (req: Request, res: Response) => {
 
 export const getLaboratories = async (req: Request, res: Response) => {
   try {
-    await query(`
+    await queryOnce(`
       CREATE TABLE IF NOT EXISTS laboratories (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         name VARCHAR(255) NOT NULL,

@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import NotificationBell from './NotificationBell';
-import { doctorAPI } from '@/utils/api';
+import { doctorAPI, signOut } from '@/utils/api';
 import { useI18n } from '@/i18n';
 
 type DoctorShellProps = {
@@ -86,8 +86,7 @@ export default function DoctorShell({ title, subtitle, children, actions, backHr
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    signOut();
     router.push('/login');
   };
 

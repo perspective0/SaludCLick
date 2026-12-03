@@ -1,4 +1,5 @@
-import { query } from '../db';
+import {query} from '../db';
+import { queryOnce } from '../db/once';
 
 export type SettingsSection = 'general' | 'security' | 'notifications' | 'appearance' | 'system';
 
@@ -13,7 +14,7 @@ const defaults: Record<SettingsSection, Record<string, any>> = {
 let cache: Partial<Record<SettingsSection, Record<string, any>>> = {};
 
 export async function ensureSettingsTable() {
-  await query(`CREATE TABLE IF NOT EXISTS admin_settings (section VARCHAR(50) PRIMARY KEY, settings JSONB NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
+  await queryOnce(`CREATE TABLE IF NOT EXISTS admin_settings (section VARCHAR(50) PRIMARY KEY, settings JSONB NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
 }
 
 export async function getSettings(section?: SettingsSection) {

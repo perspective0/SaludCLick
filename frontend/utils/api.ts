@@ -1,5 +1,15 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
+// Limpieza: versiones anteriores guardaban el JWT en localStorage. La sesión
+// ahora vive únicamente en la cookie HttpOnly, así que se borra al cargar.
+if (typeof window !== 'undefined') {
+  try {
+    localStorage.removeItem('token');
+  } catch {
+    // almacenamiento no disponible
+  }
+}
+
 interface RequestOptions extends RequestInit {
   retries?: number;
 }
@@ -20,10 +30,6 @@ function isMutatingMethod(method?: string) {
 
 export function withCsrfHeaders(headers: HeadersInit = {}) {
   const nextHeaders = new Headers(headers);
-  const token = getToken();
-  if (token && !nextHeaders.has('Authorization')) {
-    nextHeaders.set('Authorization', `Bearer ${token}`);
-  }
   const csrfToken = getCookie('saludclick_csrf');
   if (csrfToken) {
     nextHeaders.set('X-CSRF-Token', csrfToken);
@@ -42,10 +48,8 @@ export async function apiRequest(
 
   const headers = new Headers(fetchOptions.headers as HeadersInit);
   headers.set('Content-Type', 'application/json');
-  const token = getToken();
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
+  // La sesión va en la cookie HttpOnly (`saludclick_session`); el navegador no
+  // guarda ni envía ningún JWT desde JavaScript.
   if (isMutatingMethod(fetchOptions.method)) {
     const csrfToken = getCookie('saludclick_csrf');
     if (csrfToken) headers.set('X-CSRF-Token', csrfToken);
@@ -67,10 +71,10 @@ export async function apiRequest(
       requestError.code = error.code;
       requestError.data = error.data;
       if (response.status === 401 && typeof window !== 'undefined') {
-        localStorage.removeItem('token');
         localStorage.removeItem('user');
+        const isSessionProbe = endpoint.startsWith('/auth/me');
         const currentPath = `${window.location.pathname}${window.location.search}`;
-        if (!window.location.pathname.startsWith('/login')) {
+        if (!isSessionProbe && !window.location.pathname.startsWith('/login')) {
           window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
         }
       }
@@ -90,28 +94,22 @@ export async function apiRequest(
 }
 
 /**
- * Get auth token from localStorage
+ * Cierra la sesión: revoca el token en el servidor (el JWT deja de valer) y
+ * limpia la caché de perfil. Usa `keepalive` para que la petición llegue
+ * aunque la pantalla navegue a /login de inmediato.
  */
-export function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('token');
-}
-
-/**
- * Save auth token to localStorage
- */
-export function saveToken(token: string): void {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('token', token);
-  }
-}
-
-/**
- * Remove auth token from localStorage
- */
-export function removeToken(): void {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('token');
+export function signOut(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem('user');
+  try {
+    void fetch(`${API_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      keepalive: true,
+      headers: withCsrfHeaders(),
+    }).catch(() => undefined);
+  } catch {
+    // Sin red la cookie caduca sola; no hay nada más que hacer aquí.
   }
 }
 
@@ -142,9 +140,15 @@ export const authAPI = {
     }),
 
   requestPasswordRecovery: (email: string) =>
-    apiRequest('/auth/password-recovery-request', {
+    apiRequest('/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (token: string, password: string) =>
+    apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
     }),
 
   logout: () =>
@@ -160,10 +164,22 @@ export const authAPI = {
     return `${API_URL}/auth/google${query}`;
   },
 
-  completeGoogleRegistration: (token: string, role: 'patient' | 'doctor', details?: { phone?: string; exequatur?: string; specialty?: string }) =>
+  completeGoogleRegistration: (role: 'patient' | 'doctor', details?: { phone?: string; exequatur?: string; specialty?: string }) =>
     apiRequest('/auth/google/register', {
       method: 'POST',
-      body: JSON.stringify({ token, role, ...details }),
+      body: JSON.stringify({ role, ...details }),
+    }),
+
+  verifyEmail: (token: string) =>
+    apiRequest('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+
+  resendVerification: (email: string) =>
+    apiRequest('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     }),
 };
 

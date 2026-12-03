@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { query, queryMany, queryOne, transaction } from '../db';
+import {query, queryMany, queryOne, transaction} from '../db';
+import { queryOnce } from '../db/once';
 import { auditClinicalAction } from '../utils/audit';
 import { notifyUser } from './notificationController';
 import { fail, ok } from '../utils/apiResponse';
@@ -38,16 +39,16 @@ function mapMedicationNames(prescription: any) {
 async function ensurePatientProfileColumns() {
   // Older installations may not have this optional Google account column yet.
   // The patient portal reads it to identify accounts created with Google.
-  await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject VARCHAR(255)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_reminders_enabled BOOLEAN NOT NULL DEFAULT false');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_consent_at TIMESTAMPTZ');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS sector VARCHAR(150)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS municipality VARCHAR(150)');
-  await query('ALTER TABLE patients ADD COLUMN IF NOT EXISTS province VARCHAR(150)');
+  await queryOnce('ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject VARCHAR(255)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS document_number VARCHAR(30)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS has_insurance BOOLEAN DEFAULT false');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_provider VARCHAR(255)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS insurance_number VARCHAR(255)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_reminders_enabled BOOLEAN NOT NULL DEFAULT false');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS whatsapp_consent_at TIMESTAMPTZ');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS sector VARCHAR(150)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS municipality VARCHAR(150)');
+  await queryOnce('ALTER TABLE patients ADD COLUMN IF NOT EXISTS province VARCHAR(150)');
 }
 
 async function ensurePatientRow(id: string) {
@@ -60,7 +61,7 @@ async function ensurePatientRow(id: string) {
 }
 
 async function ensureReviewsTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS reviews (
       id UUID PRIMARY KEY,
       patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,

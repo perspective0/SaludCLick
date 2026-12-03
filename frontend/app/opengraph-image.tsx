@@ -9,8 +9,8 @@ export const size = {
 };
 export const contentType = 'image/png';
 
-function getRequestOrigin() {
-  const requestHeaders = headers();
+async function getRequestOrigin() {
+  const requestHeaders = await headers();
   const host =
     requestHeaders.get('x-forwarded-host') ||
     requestHeaders.get('host') ||
@@ -24,8 +24,8 @@ function getRequestOrigin() {
   return `${protocol}://${host}`;
 }
 
-export default function OpenGraphImage() {
-  const requestOrigin = getRequestOrigin();
+export default async function OpenGraphImage() {
+  const requestOrigin = await getRequestOrigin();
   const logoUrl = new URL('/saludclick.png', requestOrigin).toString();
   const siteHost = new URL(requestOrigin).hostname.replace(/^www\./, '');
 

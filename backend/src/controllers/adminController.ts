@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { hashPassword, generateToken } from '../utils/auth';
-import { query, queryOne, transaction } from '../db';
+import {query, queryOne, transaction} from '../db';
+import { queryOnce } from '../db/once';
 import { v4 as uuidv4 } from 'uuid';
 import { sendEmail } from '../utils/mailer';
 import { getPublicSettings, getSettings as getRuntimeSettings, invalidateSettings } from '../services/settingsService';
@@ -53,7 +54,7 @@ function isValidHttpUrl(value: string) {
 }
 
 async function ensureAdminSettingsTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS admin_settings (
       section VARCHAR(50) PRIMARY KEY,
       settings JSONB NOT NULL,
@@ -63,11 +64,11 @@ async function ensureAdminSettingsTable() {
 }
 
 async function ensureDoctorDisplayColumns() {
-  await query('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS featured_on_home BOOLEAN DEFAULT false').catch(() => null);
+  await queryOnce('ALTER TABLE doctors ADD COLUMN IF NOT EXISTS featured_on_home BOOLEAN DEFAULT false').catch(() => null);
 }
 
 async function ensureDoctorPaymentsTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS doctor_payments (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
@@ -88,7 +89,7 @@ async function ensureDoctorPaymentsTable() {
 }
 
 async function ensureLaboratoriesTable() {
-  await query(`
+  await queryOnce(`
     CREATE TABLE IF NOT EXISTS laboratories (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       name VARCHAR(255) NOT NULL,
@@ -107,8 +108,8 @@ async function ensureLaboratoriesTable() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
-  await query('CREATE INDEX IF NOT EXISTS idx_laboratories_city ON laboratories(city)');
-  await query('CREATE INDEX IF NOT EXISTS idx_laboratories_active ON laboratories(is_active)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_laboratories_city ON laboratories(city)');
+  await queryOnce('CREATE INDEX IF NOT EXISTS idx_laboratories_active ON laboratories(is_active)');
 }
 
 function getPaymentPeriod(value?: unknown) {
@@ -222,7 +223,7 @@ export const approveDoctorRequest = async (req: Request, res: Response) => {
         createdUserAccount = true;
         const hashedPassword = await hashPassword(doctorPassword);
         await client.query(
-          'INSERT INTO users (id, email, password, first_name, last_name, phone, role) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          'INSERT INTO users (id, email, password, first_name, last_name, phone, role, email_verified_at) VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())',
           [userId, requestData.email, hashedPassword, firstName, lastName, requestData.phone || null, userRole]
         );
       } else if (existingUser.rows[0].role !== userRole) {
@@ -491,7 +492,7 @@ export const createUser = async (req: Request, res: Response) => {
 
     await transaction(async (client) => {
       await client.query(
-        'INSERT INTO users (id, email, password, first_name, last_name, phone, role) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        'INSERT INTO users (id, email, password, first_name, last_name, phone, role, email_verified_at) VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())',
         [userId, email, hashedPassword, firstName, lastName, phone || null, role]
       );
 
