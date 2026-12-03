@@ -44,6 +44,10 @@ if (process.env.TRUST_PROXY) {
 }
 const allowedOrigins = new Set([
   appConfig.frontendUrl,
+  ...(process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'http://localhost:3001',

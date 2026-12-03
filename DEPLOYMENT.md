@@ -8,6 +8,7 @@ Create a `.env` file inside `backend/` with the following values:
 - `JWT_SECRET=your_jwt_secret`
 - `JWT_EXPIRE=7d`
 - `FRONTEND_URL=http://localhost:3000`
+- `CORS_ALLOWED_ORIGINS=https://your-frontend.vercel.app` (optional; comma-separated exact origins for additional frontends/previews)
 - `PUBLIC_APP_URL=https://your-production-domain.example`
 - `UPLOAD_DIR=/var/data/uploads` when using a Render Persistent Disk mounted at `/var/data`.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` when using Cloudinary on Render's free plan.
@@ -25,6 +26,7 @@ Create a `.env` file inside `backend/` with the following values:
 - Set `NODE_ENV=production`.
 - Use strong non-placeholder values for `JWT_SECRET`, `DATABASE_URL`, `FRONTEND_URL`, and `PUBLIC_APP_URL`.
 - Confirm `FRONTEND_URL` exactly matches the deployed frontend origin; production CORS no longer allows local network origins.
+- If accessing a Vercel preview URL, add its exact origin (scheme and hostname, no path) to `CORS_ALLOWED_ORIGINS`; separate multiple origins with commas. Keep `FRONTEND_URL` set to the canonical frontend URL for OAuth and email links.
 - Keep `backend/dist`, `frontend/.next`, uploads, and local `.env` files out of Git.
 
 ## Frontend environment variables
