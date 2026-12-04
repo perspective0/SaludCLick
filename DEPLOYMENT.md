@@ -17,6 +17,7 @@ Create a `.env` file inside `backend/` with the following values:
 - `SMTP_USER=your-email-user`
 - `SMTP_PASS=your-email-password`
 - `SMTP_FROM="SaludClick <no-reply@saludclick.com>"`
+- `EMAIL_PROVIDER=gmail-api`, `GMAIL_API_REFRESH_TOKEN`, and `GMAIL_API_FROM` to send through the Gmail API over HTTPS. This reuses `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - `VAPID_SUBJECT=mailto:admin@saludclick.com` (Web Push contact URI; keep separate from `SMTP_FROM`)
 - `TELEGRAM_BOT_TOKEN=` optional; rotate any token that was ever committed or exposed in frontend code before setting it here.
 - `TELEGRAM_DOCTOR_REQUESTS_CHAT_ID=` optional; destination chat for doctor request notifications.
@@ -27,6 +28,14 @@ Create a `.env` file inside `backend/` with the following values:
 - Set `NODE_ENV=production`.
 - Use strong non-placeholder values for `JWT_SECRET`, `DATABASE_URL`, `FRONTEND_URL`, and `PUBLIC_APP_URL`.
 - Confirm `FRONTEND_URL` exactly matches the deployed frontend origin; production CORS no longer allows local network origins.
+- On Render Free, outbound SMTP ports 25, 465, and 587 are blocked. Gmail API uses HTTPS instead and does not require a custom sending domain.
+- To configure Gmail API:
+  1. Enable Gmail API in the same Google Cloud project as the existing Google sign-in client, then add `https://www.googleapis.com/auth/gmail.send` under Google Auth Platform **Data Access**.
+  2. Add `https://developers.google.com/oauthplayground` as an authorized redirect URI for the existing web OAuth client.
+  3. Open [OAuth 2.0 Playground](https://developers.google.com/oauthplayground/), open its settings, choose **Use your own OAuth credentials**, paste the existing `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and keep **Access type: Offline** and **Force prompt: Consent Screen**.
+  4. In Step 1, enter `https://www.googleapis.com/auth/gmail.send`, authorize with the Gmail account that will send the emails, and exchange the code in Step 2. Save the resulting refresh token as `GMAIL_API_REFRESH_TOKEN`.
+  5. Set `EMAIL_PROVIDER=gmail-api` and `GMAIL_API_FROM` to that same Gmail address (for example, `SaludClick <saludclick.info@gmail.com>`) in Render. Keep OAuth client secrets and the refresh token private.
+- Google OAuth apps in External/Testing status issue refresh tokens that expire after 7 days for Gmail scopes. For long-running sending, the consent screen must be in Production; Google may require verification for the sensitive Gmail send scope. Keep the existing login flow's requested scopes unchanged.
 - If accessing a Vercel preview URL, add its exact origin (scheme and hostname, no path) to `CORS_ALLOWED_ORIGINS`; separate multiple origins with commas. Keep `FRONTEND_URL` set to the canonical frontend URL for OAuth and email links.
 - Keep `backend/dist`, `frontend/.next`, uploads, and local `.env` files out of Git.
 
