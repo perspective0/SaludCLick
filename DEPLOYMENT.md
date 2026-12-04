@@ -38,23 +38,25 @@ Create a `.env.local` file inside `frontend/` with the following values:
 
 In Vercel, use the public production values:
 
-- `NEXT_PUBLIC_API_URL=https://YOUR-RENDER-SERVICE/api`
+- `NEXT_PUBLIC_API_URL=/api`
+- `API_PROXY_TARGET=https://YOUR-RENDER-SERVICE` (backend origin, without `/api`)
 - `NEXT_PUBLIC_APP_URL=https://YOUR-PUBLIC-DOMAIN`
-- `SEO_API_URL=https://YOUR-RENDER-SERVICE/api` (optional if `NEXT_PUBLIC_API_URL` is already absolute)
+- `SEO_API_URL=https://YOUR-RENDER-SERVICE/api` (optional, for server-rendered doctor listings)
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=YOUR-GOOGLE-VERIFICATION-CODE` (optional)
 
-For Google sign-in in the current production architecture, configure the Render
-backend with:
+The frontend calls the API through the Vercel rewrite so session and CSRF cookies
+remain on the frontend origin. For Google sign-in, the OAuth start and callback
+must use that same origin. Configure the Render backend with:
 
 ```env
 FRONTEND_URL=https://saludclick.vercel.app
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-GOOGLE_REDIRECT_URI=https://saludclick-backend.onrender.com/api/auth/google/callback
+GOOGLE_REDIRECT_URI=https://saludclick.vercel.app/api/auth/google/callback
 ```
 
 Register this exact URI in Google Cloud Console as an authorized redirect URI:
-`https://saludclick-backend.onrender.com/api/auth/google/callback`.
+`https://saludclick.vercel.app/api/auth/google/callback`.
 The frontend origin is `https://saludclick.vercel.app` and should be added as an
 authorized JavaScript origin if Google requests one.
 
