@@ -8,7 +8,7 @@ import { processDueWhatsAppAppointmentReminders } from '../services/whatsappRemi
 const generatedKeys = webpush.generateVAPIDKeys();
 const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || generatedKeys.publicKey;
 const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || generatedKeys.privateKey;
-const vapidSubject = process.env.VAPID_SUBJECT || process.env.SMTP_FROM || 'mailto:admin@saludclick.com';
+const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:admin@saludclick.com';
 
 webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 

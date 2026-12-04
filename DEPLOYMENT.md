@@ -16,7 +16,8 @@ Create a `.env` file inside `backend/` with the following values:
 - `SMTP_PORT=587`
 - `SMTP_USER=your-email-user`
 - `SMTP_PASS=your-email-password`
-- `EMAIL_FROM="SaludClick <no-reply@saludclick.com>"
+- `SMTP_FROM="SaludClick <no-reply@saludclick.com>"`
+- `VAPID_SUBJECT=mailto:admin@saludclick.com` (Web Push contact URI; keep separate from `SMTP_FROM`)
 - `TELEGRAM_BOT_TOKEN=` optional; rotate any token that was ever committed or exposed in frontend code before setting it here.
 - `TELEGRAM_DOCTOR_REQUESTS_CHAT_ID=` optional; destination chat for doctor request notifications.
 
