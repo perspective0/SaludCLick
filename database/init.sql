@@ -145,8 +145,8 @@ END $$;
 -- Appointments table
 CREATE TABLE appointments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id UUID NOT NULL REFERENCES patients(id),
-  doctor_id UUID NOT NULL REFERENCES doctors(id),
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
   health_center_id UUID NOT NULL REFERENCES health_centers(id),
   appointment_date DATE NOT NULL,
   appointment_time TIME NOT NULL,
@@ -168,9 +168,9 @@ CREATE TABLE appointments (
 -- Medical records table
 CREATE TABLE medical_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id UUID NOT NULL REFERENCES patients(id),
-  doctor_id UUID NOT NULL REFERENCES doctors(id),
-  appointment_id UUID REFERENCES appointments(id),
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
   diagnosis TEXT NOT NULL,
   icd10_code VARCHAR(20),
   treatment TEXT,
@@ -185,9 +185,9 @@ CREATE TABLE medical_records (
 -- Prescriptions table
 CREATE TABLE prescriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id UUID NOT NULL REFERENCES patients(id),
-  doctor_id UUID NOT NULL REFERENCES doctors(id),
-  medical_record_id UUID NOT NULL REFERENCES medical_records(id),
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  medical_record_id UUID NOT NULL REFERENCES medical_records(id) ON DELETE CASCADE,
   medications JSONB NOT NULL, -- Array of medications
   notes TEXT,
   expiry_date DATE,
@@ -245,9 +245,9 @@ CREATE TABLE doctor_availability (
 -- Reviews/Ratings table
 CREATE TABLE reviews (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id UUID NOT NULL REFERENCES patients(id),
-  doctor_id UUID NOT NULL REFERENCES doctors(id),
-  appointment_id UUID REFERENCES appointments(id),
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+  appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
   rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
   comment TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
