@@ -18,7 +18,7 @@ export default function NotificationsPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [homeHref, setHomeHref] = useState('/dashboard');
+  const [homeHref, setHomeHref] = useState('/');
 
   useEffect(() => {
     try {
@@ -28,10 +28,10 @@ export default function NotificationsPage() {
         role === 'patient' ? '/patient/dashboard' :
         role === 'secretary' ? '/secretary/dashboard' :
         role === 'admin' ? '/admin/dashboard' :
-        '/dashboard'
+        '/'
       );
     } catch {
-      setHomeHref('/dashboard');
+      setHomeHref('/');
     }
     loadNotifications();
   }, [filter]);

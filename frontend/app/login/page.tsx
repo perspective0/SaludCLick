@@ -142,7 +142,7 @@ function LoginContent() {
         role === 'admin' ? '/admin/dashboard' :
         role === 'patient' ? '/patient/dashboard' :
         role === 'secretary' ? '/secretary/dashboard' :
-        '/dashboard';
+        '/';
       router.push(redirectUrl);
     } catch (err: any) {
       if (err?.code === 'EMAIL_NOT_VERIFIED') {

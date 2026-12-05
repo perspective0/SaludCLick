@@ -6,7 +6,6 @@ const NO_INDEX_ROUTES = [
   '/patient',
   '/secretary',
   '/appointments',
-  '/dashboard',
   '/medical-records',
   '/notifications',
   '/profile',

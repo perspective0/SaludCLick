@@ -186,5 +186,5 @@ function getDashboardHref(role?: string) {
   if (role === 'patient') return '/patient/dashboard';
   if (role === 'admin') return '/admin/dashboard';
   if (role === 'secretary') return '/secretary/dashboard';
-  return '/dashboard';
+  return '/';
 }

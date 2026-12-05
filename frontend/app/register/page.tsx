@@ -329,7 +329,7 @@ function RegisterContent() {
           role === 'admin' ? '/admin/dashboard' :
           role === 'secretary' ? '/secretary/dashboard' :
           role === 'patient' ? '/patient/dashboard' :
-          '/dashboard';
+          '/';
         router.push(redirect && redirect.startsWith('/') ? redirect : defaultRoute);
       } else {
         // Si es médico, redirigir a página de espera

@@ -134,7 +134,7 @@ export default function BookingPage() {
       });
 
       alert('¡Cita agendada exitosamente!');
-      router.push('/dashboard');
+      router.push('/patient/dashboard');
     } catch (error: any) {
       alert(error.message || 'Error al agendar la cita');
     } finally {
