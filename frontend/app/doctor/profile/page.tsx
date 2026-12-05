@@ -70,6 +70,63 @@ function buildDefaultAvailability(healthCenterId = '') {
   return defaultAvailability.map((day) => ({ ...day, healthCenterId }));
 }
 
+const DOCUMENT_IMAGE_MAX_SIDE = 1400;
+const DOCUMENT_IMAGE_TARGET_BYTES = 500 * 1024;
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer la imagen.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+}
+
+/**
+ * Los documentos viajan como data URL dentro del JSON del perfil. Comprimirlos
+ * en el navegador evita superar el limite de tamano del proxy (413) y mantiene
+ * el cuerpo de la peticion liviano.
+ */
+async function prepareDocumentImage(file: File): Promise<string> {
+  const original = await blobToDataUrl(file);
+  if (file.size <= DOCUMENT_IMAGE_TARGET_BYTES) return original;
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, DOCUMENT_IMAGE_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      bitmap.close?.();
+      return original;
+    }
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+
+    let quality = 0.82;
+    let blob = await canvasToJpegBlob(canvas, quality);
+    while (blob && blob.size > DOCUMENT_IMAGE_TARGET_BYTES && quality > 0.5) {
+      quality = Math.max(0.5, quality - 0.12);
+      blob = await canvasToJpegBlob(canvas, quality);
+    }
+
+    if (!blob || blob.size >= file.size) return original;
+    return await blobToDataUrl(blob);
+  } catch {
+    return original;
+  }
+}
+
 export default function DoctorProfilePage() {
   const { locale } = useI18n();
   const en = locale === 'en';
@@ -347,7 +404,7 @@ export default function DoctorProfilePage() {
     }
   };
 
-  const handleDocumentFile = (
+  const handleDocumentFile = async (
     field: 'idFrontImage' | 'idBackImage' | 'exequaturImage' | 'specialtyProofImage',
     file?: File
   ) => {
@@ -361,11 +418,13 @@ export default function DoctorProfilePage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setForm((current) => ({ ...current, [field]: String(reader.result || '') }));
-    };
-    reader.readAsDataURL(file);
+    setError('');
+    try {
+      const dataUrl = await prepareDocumentImage(file);
+      setForm((current) => ({ ...current, [field]: dataUrl }));
+    } catch {
+      setError('No se pudo procesar la imagen. Intenta con otro archivo.');
+    }
   };
 
   const isGeneralDoctor = /medicina\s+general|m[eé]dico\s+general|general\s+medicine|general\s+practitioner/i.test(form.specialtiesText);
