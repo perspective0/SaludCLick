@@ -95,7 +95,7 @@ export const getPatientDashboard = async (req: Request, res: Response) => {
 
     if (!profile) return fail(res, 404, 'Patient profile not found');
 
-    const [nextAppointment, appointments, prescriptions, cancelledAppointments] = await Promise.all([
+    const [nextAppointment, appointments, prescriptions, cancelledAppointments, counters] = await Promise.all([
       queryOne(
         `SELECT a.id, a.appointment_date, a.appointment_time, a.status, a.reason_for_visit,
                 a.appointment_type, a.video_room_url, a.video_room_id,
@@ -159,6 +159,17 @@ export const getPatientDashboard = async (req: Request, res: Response) => {
          LIMIT 3`,
         [id]
       ).catch(() => []),
+      // Totales reales del portal: las listas de arriba están limitadas a 5 filas.
+      queryOne(
+        `SELECT
+           (SELECT COUNT(*) FROM appointments a
+             WHERE a.patient_id = $1
+               AND a.status IN ('scheduled', 'confirmed')
+               AND (a.appointment_date > CURRENT_DATE OR (a.appointment_date = CURRENT_DATE AND a.appointment_time >= CURRENT_TIME)))::int AS active_appointments,
+           (SELECT COUNT(*) FROM appointments a WHERE a.patient_id = $1 AND a.status = 'completed')::int AS completed_visits,
+           (SELECT COUNT(*) FROM prescriptions p WHERE p.patient_id = $1)::int AS prescriptions`,
+        [id]
+      ).catch(() => null),
     ]);
 
     const completeness = buildProfileCompleteness(profile);
@@ -189,6 +200,11 @@ export const getPatientDashboard = async (req: Request, res: Response) => {
         profile,
         profileCompleteness: completeness,
         isGoogleAccount: Boolean(profile.isGoogleAccount),
+        counts: {
+          activeAppointments: counters?.active_appointments ?? 0,
+          completedVisits: counters?.completed_visits ?? 0,
+          prescriptions: counters?.prescriptions ?? 0,
+        },
         nextAppointment,
         appointments,
         prescriptions: prescriptions.map((prescription) => ({

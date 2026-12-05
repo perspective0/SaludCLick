@@ -20,6 +20,98 @@ type TeleconsultationSignal = {
 const teleconsultationSignals = new Map<string, TeleconsultationSignal[]>();
 let teleconsultationSignalId = 0;
 
+const teleconsultationActiveStatuses = ['scheduled', 'confirmed', 'waiting'];
+// La sala abre 15 minutos antes y cierra 2 horas después del inicio de la cita.
+const teleconsultationJoinMinutesBefore = 15;
+const teleconsultationJoinMinutesAfter = 120;
+
+const teleconsultationBlockedMessages = {
+  inactive: 'Esta cita ya no está activa; la teleconsulta no está disponible.',
+  window: 'La teleconsulta solo está disponible desde 15 minutos antes hasta 2 horas después de la hora de la cita.',
+} as const;
+
+function sendTeleconsultationBlocked(res: Response, reason: 'inactive' | 'window') {
+  return res.status(403).json({
+    success: false,
+    code: reason === 'inactive' ? 'TELECONSULTATION_INACTIVE' : 'TELECONSULTATION_CLOSED',
+    message: teleconsultationBlockedMessages[reason],
+  });
+}
+
+/**
+ * Zona horaria de la agenda. La cita guarda fecha y hora de reloj de la
+ * clínica, sin zona, así que la ventana debe resolverse con una zona explícita:
+ * usar la del servidor bloquearía la sala cuando el proceso corre en UTC.
+ */
+function resolveAppointmentTimeZone() {
+  const configured = process.env.APPOINTMENT_TIME_ZONE || 'America/Santo_Domingo';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: configured }).format(new Date());
+    return configured;
+  } catch {
+    console.error(`APPOINTMENT_TIME_ZONE inválida (${configured}); se usa America/Santo_Domingo.`);
+    return 'America/Santo_Domingo';
+  }
+}
+
+const appointmentTimeZone = resolveAppointmentTimeZone();
+
+/** Desfase de la zona respecto de UTC en un instante dado, en milisegundos. */
+function getTimeZoneOffsetMs(utcMs: number, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const wallClockAsUtc = Date.UTC(
+    read('year'),
+    read('month') - 1,
+    read('day'),
+    read('hour') === 24 ? 0 : read('hour'),
+    read('minute'),
+    read('second')
+  );
+  return wallClockAsUtc - utcMs;
+}
+
+/**
+ * Convierte una hora de reloj de la clínica al instante UTC real. La segunda
+ * pasada corrige el desfase cuando un cambio de horario cae el mismo día.
+ */
+function zonedDateTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone: string) {
+  const wallClockAsUtc = Date.UTC(year, month - 1, day, hour, minute);
+  const firstGuess = wallClockAsUtc - getTimeZoneOffsetMs(wallClockAsUtc, timeZone);
+  return wallClockAsUtc - getTimeZoneOffsetMs(firstGuess, timeZone);
+}
+
+function isTeleconsultationJoinWindowOpen(appointment: any, now = new Date()) {
+  const day = String(appointment?.appointment_day || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const clock = String(appointment?.appointment_clock || '').match(/^(\d{2}):(\d{2})$/);
+  if (!day || !clock) return false;
+
+  const startMs = zonedDateTimeToUtc(
+    Number(day[1]),
+    Number(day[2]),
+    Number(day[3]),
+    Number(clock[1]),
+    Number(clock[2]),
+    appointmentTimeZone
+  );
+  if (Number.isNaN(startMs)) return false;
+
+  const nowMs = now.getTime();
+  return (
+    nowMs >= startMs - teleconsultationJoinMinutesBefore * 60 * 1000 &&
+    nowMs <= startMs + teleconsultationJoinMinutesAfter * 60 * 1000
+  );
+}
+
 function getDayOfWeekFromISODate(value?: string) {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return null;
@@ -194,11 +286,13 @@ function normalizeVideoRoomUrl(value?: string | null) {
 async function getAuthorizedTeleconsultation(roomId: string, req: Request) {
   const userId = req.user?.id;
   const userRole = req.user?.role;
-  if (!userId) return { appointment: null, authorized: false, isDoctor: false };
+  if (!userId) return { appointment: null, authorized: false, isDoctor: false, blockedReason: null };
 
   const appointment = await queryOne(
     `SELECT a.id, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time, a.status,
             a.appointment_type, a.video_room_id, a.video_room_url,
+            to_char(a.appointment_date, 'YYYY-MM-DD') AS appointment_day,
+            to_char(a.appointment_time, 'HH24:MI') AS appointment_clock,
             du.first_name AS doctor_first_name, du.last_name AS doctor_last_name, du.email AS doctor_email,
             pu.first_name AS patient_first_name, pu.last_name AS patient_last_name, pu.email AS patient_email
      FROM appointments a
@@ -208,7 +302,7 @@ async function getAuthorizedTeleconsultation(roomId: string, req: Request) {
     [roomId]
   );
 
-  if (!appointment) return { appointment: null, authorized: false, isDoctor: false };
+  if (!appointment) return { appointment: null, authorized: false, isDoctor: false, blockedReason: null };
 
   let authorized = appointment.patient_id === userId || appointment.doctor_id === userId;
   if (!authorized && userRole === 'secretary') {
@@ -216,7 +310,19 @@ async function getAuthorizedTeleconsultation(roomId: string, req: Request) {
     authorized = Boolean(sec);
   }
 
-  return { appointment, authorized, isDoctor: userId === appointment.doctor_id };
+  const isDoctor = userId === appointment.doctor_id;
+  if (!authorized) return { appointment, authorized: false, isDoctor, blockedReason: null };
+
+  // El enlace del cuarto vive mientras viva la cita: se cierra cuando la cita
+  // deja de estar activa o cuando se sale de la ventana de atención.
+  if (!teleconsultationActiveStatuses.includes(String(appointment.status))) {
+    return { appointment, authorized: true, isDoctor, blockedReason: 'inactive' as const };
+  }
+  if (!isTeleconsultationJoinWindowOpen(appointment)) {
+    return { appointment, authorized: true, isDoctor, blockedReason: 'window' as const };
+  }
+
+  return { appointment, authorized: true, isDoctor, blockedReason: null };
 }
 
 /**
@@ -654,6 +760,7 @@ export const cancelAppointment = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
+    const cancellationReason = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
     const userId = req.user?.id;
     const userRole = req.user?.role;
 
@@ -681,14 +788,18 @@ export const cancelAppointment = async (req: Request, res: Response) => {
 
     try {
       await query(
-        'UPDATE appointments SET status = $1, canceled_at = NOW(), canceled_by = $2 WHERE id = $3',
-        ['cancelled', userId, id]
+        'UPDATE appointments SET status = $1, canceled_at = NOW(), canceled_by = $2, canceled_reason = $3 WHERE id = $4',
+        ['cancelled', userId, cancellationReason || null, id]
       );
     } catch (updateError: any) {
       if (updateError?.code !== '42703') {
         throw updateError;
       }
-      await query('UPDATE appointments SET status = $1 WHERE id = $2', ['cancelled', id]);
+      // Instalaciones sin la columna `canceled_reason`: se conserva la cancelación.
+      await query(
+        'UPDATE appointments SET status = $1, canceled_at = NOW(), canceled_by = $2 WHERE id = $3',
+        ['cancelled', userId, id]
+      );
     }
 
     notifyAppointmentUsers(id, {
@@ -888,6 +999,38 @@ export const updateAppointment = async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, message: 'Unauthorized' });
     }
 
+    // El paciente solo puede reagendar. Estado, notas clínicas y enlace de la
+    // teleconsulta quedan fuera de su alcance; para confirmar asistencia existe
+    // el endpoint dedicado del portal.
+    if (userRole === 'patient') {
+      if (status !== undefined) {
+        return res.status(403).json({
+          success: false,
+          message: 'Como paciente no puedes cambiar el estado de la cita.',
+        });
+      }
+      if (notes !== undefined) {
+        return res.status(403).json({
+          success: false,
+          message: 'Como paciente no puedes modificar las notas de la cita.',
+        });
+      }
+      if (videoRoomUrl !== undefined) {
+        return res.status(403).json({
+          success: false,
+          message: 'Como paciente no puedes cambiar el enlace de la teleconsulta.',
+        });
+      }
+      // Cambiar el tipo de cita reescribe el enlace de la teleconsulta, así que
+      // también queda restringido al equipo médico.
+      if (appointmentType !== undefined) {
+        return res.status(403).json({
+          success: false,
+          message: 'Como paciente no puedes cambiar el tipo de cita.',
+        });
+      }
+    }
+
     if (appointment.current_status === 'cancelled') {
       return res.status(400).json({ success: false, message: 'Cannot update a cancelled appointment' });
     }
@@ -1006,7 +1149,7 @@ export const getTeleconsultationRoom = async (req: Request, res: Response) => {
   try {
     const { roomId } = req.params;
     const userId = req.user?.id;
-    const { appointment, authorized, isDoctor } = await getAuthorizedTeleconsultation(roomId, req);
+    const { appointment, authorized, isDoctor, blockedReason } = await getAuthorizedTeleconsultation(roomId, req);
 
     if (!appointment) {
       return res.status(404).json({ success: false, message: 'Teleconsulta not found' });
@@ -1014,6 +1157,10 @@ export const getTeleconsultationRoom = async (req: Request, res: Response) => {
 
     if (!authorized) {
       return res.status(403).json({ success: false, message: 'No tienes permiso para acceder a esta teleconsulta.' });
+    }
+
+    if (blockedReason) {
+      return sendTeleconsultationBlocked(res, blockedReason);
     }
 
     const participantName = isDoctor
@@ -1055,9 +1202,10 @@ export const postTeleconsultationSignal = async (req: Request, res: Response) =>
       return res.status(400).json({ success: false, message: 'Invalid signal' });
     }
 
-    const { appointment, authorized, isDoctor } = await getAuthorizedTeleconsultation(roomId, req);
+    const { appointment, authorized, isDoctor, blockedReason } = await getAuthorizedTeleconsultation(roomId, req);
     if (!appointment) return res.status(404).json({ success: false, message: 'Teleconsulta not found' });
     if (!authorized) return res.status(403).json({ success: false, message: 'No tienes permiso para acceder a esta teleconsulta.' });
+    if (blockedReason) return sendTeleconsultationBlocked(res, blockedReason);
 
     const now = Date.now();
     const previous = teleconsultationSignals.get(roomId) || [];
@@ -1087,9 +1235,10 @@ export const getTeleconsultationSignals = async (req: Request, res: Response) =>
     const after = Number(req.query.after || 0);
     const userId = req.user?.id;
 
-    const { appointment, authorized } = await getAuthorizedTeleconsultation(roomId, req);
+    const { appointment, authorized, blockedReason } = await getAuthorizedTeleconsultation(roomId, req);
     if (!appointment) return res.status(404).json({ success: false, message: 'Teleconsulta not found' });
     if (!authorized || !userId) return res.status(403).json({ success: false, message: 'No tienes permiso para acceder a esta teleconsulta.' });
+    if (blockedReason) return sendTeleconsultationBlocked(res, blockedReason);
 
     const now = Date.now();
     const fresh = (teleconsultationSignals.get(roomId) || []).filter((signal) => now - signal.createdAt < 30 * 60 * 1000);

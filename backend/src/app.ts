@@ -105,6 +105,12 @@ const SHARED_LIMIT_PATHS = new Set([
   '/api/auth/reset-password',
 ]);
 
+// La teleconsulta consulta señales cada 1,2 s (≈50 peticiones por minuto y por
+// participante), así que el límite general la dejaría sin servicio a los pocos
+// minutos. Estas rutas tienen su propio cupo; el contador es por IP, de modo
+// que dos participantes de la misma red lo comparten.
+const TELECONSULTATION_PATH = '/api/appointments/teleconsulta';
+
 // El límite general se queda en memoria: escribir en la base en cada petición
 // de toda la API es un costo desproporcionado para un límite antiabuso.
 const apiLimiter = rateLimit({
@@ -112,10 +118,24 @@ const apiLimiter = rateLimit({
   max: Number(process.env.API_RATE_LIMIT_MAX) || (isDev ? 1000 : 300),
   standardHeaders: true,
   legacyHeaders: false,
-  // Las rutas sensibles las cuenta `authLimiter`; así cada petición de login
-  // incrementa un solo limitador y no dos.
-  skip: (req: Request) => SHARED_LIMIT_PATHS.has(req.originalUrl.split('?')[0]),
+  // Las rutas sensibles las cuenta `authLimiter` y la señalización de la
+  // teleconsulta su propio limitador; así cada petición incrementa un solo
+  // contador y no dos.
+  skip: (req: Request) => {
+    const path = req.originalUrl.split('?')[0];
+    return SHARED_LIMIT_PATHS.has(path) || path.startsWith(TELECONSULTATION_PATH);
+  },
   message: { success: false, message: 'Too many requests, please try again later.' }
+});
+
+// Cupo propio de la sala: alcanza para varias horas de consulta de dos
+// participantes detrás de la misma IP sin volver a cortar la llamada.
+const teleconsultationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.TELECONSULTATION_RATE_LIMIT_MAX) || (isDev ? 6000 : 3000),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Demasiadas actualizaciones de la teleconsulta. Reintenta en unos segundos.' },
 });
 
 // Login y recuperación de contraseña sí necesitan el contador compartido:
@@ -150,6 +170,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 
 // Routes
 app.use('/api', apiLimiter);
+app.use(TELECONSULTATION_PATH, teleconsultationLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/auth/password-recovery-request', authLimiter);

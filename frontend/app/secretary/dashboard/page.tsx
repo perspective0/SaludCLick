@@ -59,6 +59,40 @@ const statusClasses: Record<string, string> = {
 };
 
 const activeStatuses = ['scheduled', 'confirmed'];
+const appointmentsPageSize = 100;
+const maxAppointmentPages = 50;
+
+// La agenda completa alimenta las tarjetas y la próxima atención; la lista
+// visible se filtra en el navegador para que los totales no dependan del filtro.
+async function fetchDoctorAppointments(doctorId: string) {
+  const all: any[] = [];
+
+  for (let page = 1; page <= maxAppointmentPages; page += 1) {
+    const response = await appointmentAPI.list({
+      page,
+      limit: appointmentsPageSize,
+      ...(doctorId ? { doctorId } : {}),
+    });
+    const batch = response.data || [];
+    all.push(...batch);
+    if (batch.length < appointmentsPageSize) break;
+  }
+
+  return all;
+}
+
+function appointmentDateTime(appointment: any) {
+  const [datePart] = String(appointment?.appointment_date || '').split('T');
+  const [year, month, day] = datePart.split('-').map(Number);
+  const [hours, minutes] = String(appointment?.appointment_time || '00:00').slice(0, 5).split(':').map(Number);
+  if (!year || !month || !day || Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return new Date(year, month - 1, day, hours, minutes, 0, 0);
+}
+
+function isUpcomingAppointment(appointment: any) {
+  const at = appointmentDateTime(appointment);
+  return Boolean(at && at.getTime() >= Date.now());
+}
 
 function toDisplayDateKey(value?: string) {
   const raw = String(value || '').trim();
@@ -170,8 +204,7 @@ export default function SecretaryDashboardPage() {
           : doctors[0]?.id || '';
         setSelectedDoctorId(nextDoctorId);
 
-        const response = await appointmentAPI.list({ page: 1, limit: 100, ...(nextDoctorId ? { doctorId: nextDoctorId } : {}) });
-        setAppointments(response.data || []);
+        setAppointments(await fetchDoctorAppointments(nextDoctorId));
       }
     } catch (err) {
       console.error('Error loading data', err);
@@ -191,8 +224,7 @@ export default function SecretaryDashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await appointmentAPI.list({ page: 1, limit: 100, ...(doctorId ? { doctorId } : {}) });
-      setAppointments(response.data || []);
+      setAppointments(await fetchDoctorAppointments(doctorId));
     } catch (err: any) {
       setError(err.message || 'No se pudo cargar la agenda del medico seleccionado.');
     } finally {
@@ -346,7 +378,9 @@ export default function SecretaryDashboardPage() {
   const todayAppointments = sortedAppointments.filter((appointment) => toDisplayDateKey(appointment.appointment_date) === today && activeStatuses.includes(appointment.status));
   const confirmedAppointments = sortedAppointments.filter((appointment) => appointment.status === 'confirmed');
   const pendingAppointments = sortedAppointments.filter((appointment) => appointment.status === 'scheduled');
-  const nextAppointment = sortedAppointments.find((appointment) => activeStatuses.includes(appointment.status));
+  const nextAppointment = sortedAppointments.find(
+    (appointment) => activeStatuses.includes(appointment.status) && isUpcomingAppointment(appointment)
+  );
   const selectedDoctor = assignedDoctors.find((doctor) => doctor.id === selectedDoctorId) || assignedDoctors[0];
 
   const createOrLinkSecretary = async (payload: any, linked = false) => {

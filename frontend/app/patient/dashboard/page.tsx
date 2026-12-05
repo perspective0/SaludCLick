@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import PatientShell from '@/components/PatientShell';
@@ -21,8 +21,6 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
-
-const activeStatuses = ['scheduled', 'confirmed'];
 
 export default function PatientDashboardPage() {
   const { locale } = useI18n();
@@ -56,14 +54,6 @@ export default function PatientDashboardPage() {
       setLoading(false);
     }
   };
-
-  const activeAppointments = useMemo(() => {
-    return (data?.appointments || []).filter((appointment: any) => activeStatuses.includes(appointment.status));
-  }, [data]);
-
-  const completedAppointments = useMemo(() => {
-    return (data?.appointments || []).filter((appointment: any) => appointment.status === 'completed');
-  }, [data]);
 
   return (
     <ProtectedRoute requiredRole="patient">
@@ -147,10 +137,10 @@ export default function PatientDashboardPage() {
             </section>
 
             <section className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-              <Metric title={en ? 'Active appointments' : 'Citas activas'} value={activeAppointments.length} icon={CalendarDays} tone="blue" />
-              <Metric title={en ? 'Prescriptions' : 'Recetas'} value={data?.prescriptions?.length || 0} icon={FileText} tone="emerald" />
+              <Metric title={en ? 'Active appointments' : 'Citas activas'} value={data?.counts?.activeAppointments ?? 0} icon={CalendarDays} tone="blue" />
+              <Metric title={en ? 'Prescriptions' : 'Recetas'} value={data?.counts?.prescriptions ?? 0} icon={FileText} tone="emerald" />
               <Metric title={en ? 'Profile complete' : 'Perfil completo'} value={`${data?.profileCompleteness?.percentage || 0}%`} icon={UserRound} tone="amber" />
-              <Metric title={en ? 'Visits' : 'Atenciones'} value={completedAppointments.length} icon={HeartPulse} tone="rose" />
+              <Metric title={en ? 'Visits' : 'Atenciones'} value={data?.counts?.completedVisits ?? 0} icon={HeartPulse} tone="rose" />
             </section>
 
             <section className="grid gap-6 xl:grid-cols-[1fr_380px]">

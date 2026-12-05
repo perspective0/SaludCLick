@@ -1,4 +1,4 @@
-import { createAppointment, cancelAppointment } from '../src/controllers/appointmentController';
+import { createAppointment, cancelAppointment, updateAppointment } from '../src/controllers/appointmentController';
 import { queryOne, query, queryMany } from '../src/db';
 
 jest.mock('../src/db', () => ({
@@ -100,8 +100,8 @@ describe('Appointment controller', () => {
       ['appointment-123']
     );
     expect(query).toHaveBeenCalledWith(
-      'UPDATE appointments SET status = $1, canceled_at = NOW(), canceled_by = $2 WHERE id = $3',
-      ['cancelled', 'patient-123', 'appointment-123']
+      'UPDATE appointments SET status = $1, canceled_at = NOW(), canceled_by = $2, canceled_reason = $3 WHERE id = $4',
+      ['cancelled', 'patient-123', 'Enfermedad', 'appointment-123']
     );
     expect(jsonMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -161,5 +161,180 @@ describe('Appointment controller', () => {
     expect(query).not.toHaveBeenCalled();
     expect(statusMock).toHaveBeenCalledWith(403);
     expect(jsonMock).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+  });
+
+  it('blocks a patient from changing the appointment status', async () => {
+    const req: any = {
+      params: { id: 'appointment-123' },
+      body: { status: 'completed' },
+      user: { id: 'patient-123', role: 'patient' },
+    };
+
+    const statusMock = jest.fn().mockReturnThis();
+    const jsonMock = jest.fn();
+    const res: any = { status: statusMock, json: jsonMock };
+
+    (queryOne as jest.Mock).mockResolvedValueOnce({
+      patient_id: 'patient-123',
+      doctor_id: 'doctor-123',
+      current_status: 'scheduled',
+    });
+
+    await updateAppointment(req, res);
+
+    expect(query).not.toHaveBeenCalled();
+    expect(statusMock).toHaveBeenCalledWith(403);
+    expect(jsonMock).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: expect.stringContaining('estado') })
+    );
+  });
+
+  it('blocks a patient from changing clinical notes', async () => {
+    const req: any = {
+      params: { id: 'appointment-123' },
+      body: { notes: 'Nota escrita por el paciente' },
+      user: { id: 'patient-123', role: 'patient' },
+    };
+
+    const statusMock = jest.fn().mockReturnThis();
+    const jsonMock = jest.fn();
+    const res: any = { status: statusMock, json: jsonMock };
+
+    (queryOne as jest.Mock).mockResolvedValueOnce({
+      patient_id: 'patient-123',
+      doctor_id: 'doctor-123',
+      current_status: 'scheduled',
+    });
+
+    await updateAppointment(req, res);
+
+    expect(query).not.toHaveBeenCalled();
+    expect(statusMock).toHaveBeenCalledWith(403);
+    expect(jsonMock).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: expect.stringContaining('notas') })
+    );
+  });
+
+  it('blocks a patient from changing the teleconsultation link', async () => {
+    const req: any = {
+      params: { id: 'appointment-123' },
+      body: { videoRoomUrl: 'https://example.test/sala' },
+      user: { id: 'patient-123', role: 'patient' },
+    };
+
+    const statusMock = jest.fn().mockReturnThis();
+    const jsonMock = jest.fn();
+    const res: any = { status: statusMock, json: jsonMock };
+
+    (queryOne as jest.Mock).mockResolvedValueOnce({
+      patient_id: 'patient-123',
+      doctor_id: 'doctor-123',
+      current_status: 'scheduled',
+    });
+
+    await updateAppointment(req, res);
+
+    expect(query).not.toHaveBeenCalled();
+    expect(statusMock).toHaveBeenCalledWith(403);
+    expect(jsonMock).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: expect.stringContaining('enlace') })
+    );
+  });
+
+  it('blocks a patient from changing the appointment type', async () => {
+    const req: any = {
+      params: { id: 'appointment-123' },
+      body: { appointmentType: 'teleconsulta' },
+      user: { id: 'patient-123', role: 'patient' },
+    };
+
+    const statusMock = jest.fn().mockReturnThis();
+    const jsonMock = jest.fn();
+    const res: any = { status: statusMock, json: jsonMock };
+
+    (queryOne as jest.Mock).mockResolvedValueOnce({
+      patient_id: 'patient-123',
+      doctor_id: 'doctor-123',
+      current_status: 'scheduled',
+      appointment_type: 'presencial',
+      video_room_id: null,
+      video_room_url: null,
+    });
+
+    await updateAppointment(req, res);
+
+    expect(query).not.toHaveBeenCalled();
+    expect(statusMock).toHaveBeenCalledWith(403);
+    expect(jsonMock).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, message: expect.stringContaining('tipo') })
+    );
+  });
+
+  it('allows a doctor to change the status and clinical notes', async () => {
+    const req: any = {
+      params: { id: 'appointment-123' },
+      body: { status: 'completed', notes: 'Paciente recuperado' },
+      user: { id: 'doctor-123', role: 'doctor' },
+    };
+
+    const statusMock = jest.fn().mockReturnThis();
+    const jsonMock = jest.fn();
+    const res: any = { status: statusMock, json: jsonMock };
+
+    (queryOne as jest.Mock).mockResolvedValueOnce({
+      patient_id: 'patient-123',
+      doctor_id: 'doctor-123',
+      current_status: 'confirmed',
+      appointment_type: 'presencial',
+      video_room_id: null,
+      video_room_url: null,
+    });
+    (query as jest.Mock).mockResolvedValue({});
+
+    await updateAppointment(req, res);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringMatching(/^UPDATE appointments SET notes = \$1, status = \$2 WHERE id = \$3$/),
+      ['Paciente recuperado', 'completed', 'appointment-123']
+    );
+    expect(statusMock).not.toHaveBeenCalledWith(403);
+    expect(jsonMock).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, message: 'Appointment updated successfully' })
+    );
+  });
+
+  it('allows an assigned secretary to change the status and clinical notes', async () => {
+    const req: any = {
+      params: { id: 'appointment-123' },
+      body: { status: 'confirmed', notes: 'Confirmada por telefono' },
+      user: { id: 'secretary-123', role: 'secretary' },
+    };
+
+    const statusMock = jest.fn().mockReturnThis();
+    const jsonMock = jest.fn();
+    const res: any = { status: statusMock, json: jsonMock };
+
+    (queryOne as jest.Mock)
+      .mockResolvedValueOnce({
+        patient_id: 'patient-123',
+        doctor_id: 'doctor-123',
+        current_status: 'scheduled',
+        appointment_type: 'presencial',
+        video_room_id: null,
+        video_room_url: null,
+      })
+      .mockResolvedValueOnce({ doctor_id: 'doctor-123' });
+    (query as jest.Mock).mockResolvedValue({});
+
+    await updateAppointment(req, res);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringMatching(/^UPDATE appointments SET notes = \$1, status = \$2 WHERE id = \$3$/),
+      ['Confirmada por telefono', 'confirmed', 'appointment-123']
+    );
+    expect(statusMock).not.toHaveBeenCalledWith(403);
+    expect(jsonMock).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, message: 'Appointment updated successfully' })
+    );
   });
 });

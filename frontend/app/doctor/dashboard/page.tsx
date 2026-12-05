@@ -142,6 +142,7 @@ const defaultTasks: ClinicalTask[] = [
 
 const dayNames = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
 const completedTaskVisibleMs = 8000;
+const appointmentsPageSize = 100;
 
 export default function DoctorDashboardPage() {
   const { locale } = useI18n();
@@ -186,12 +187,6 @@ export default function DoctorDashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      loadAppointments();
-    }
-  }, [filter, user]);
-
-  useEffect(() => {
     if (!tasks.some((task) => task.completed && task.completedAt)) return;
 
     const timer = window.setInterval(() => {
@@ -201,7 +196,8 @@ export default function DoctorDashboardPage() {
     return () => window.clearInterval(timer);
   }, [tasks]);
 
-  const today = new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const today = toLocalDateKey(now);
 
   const loadDashboard = async (currentUser: any) => {
     setLoading(true);
@@ -325,10 +321,18 @@ export default function DoctorDashboardPage() {
 
   const loadAppointments = async () => {
     try {
-      const response = await appointmentAPI.list({
-        status: filter === 'all' ? undefined : filter,
-      });
-      setAppointments(response.data || []);
+      // Tarjetas y agenda comparten la misma base sin filtrar: el estado se
+      // aplica en el navegador para que los totales no cambien con la pestaña.
+      const allAppointments: AppointmentItem[] = [];
+
+      for (let page = 1; page <= 50; page += 1) {
+        const response = await appointmentAPI.list({ page, limit: appointmentsPageSize });
+        const batch = response.data || [];
+        allAppointments.push(...batch);
+        if (batch.length < appointmentsPageSize) break;
+      }
+
+      setAppointments(allAppointments);
     } catch (err) {
       console.error('Error loading appointments:', err);
       setError(en ? 'Appointments could not be loaded.' : 'No se pudieron cargar las citas medicas.');
@@ -436,6 +440,7 @@ export default function DoctorDashboardPage() {
     const term = search.trim().toLowerCase();
 
     return sortedAppointments.filter((appointment) => {
+      if (filter !== 'all' && appointment.status !== filter) return false;
       if (dateFilter && appointment.appointment_date !== dateFilter) return false;
       if (!term) return true;
       const searchable = [
@@ -456,20 +461,25 @@ export default function DoctorDashboardPage() {
 
       return searchable.includes(term);
     });
-  }, [dateFilter, search, sortedAppointments]);
+  }, [dateFilter, filter, search, sortedAppointments]);
 
   const activeStatuses = ['scheduled', 'confirmed', 'waiting'];
   const todayAppointments = sortedAppointments.filter(
-    (appointment) => appointment.appointment_date === today && activeStatuses.includes(appointment.status)
+    (appointment) => appointmentDateKey(appointment.appointment_date) === today && activeStatuses.includes(appointment.status)
   );
   const scheduledAppointments = sortedAppointments.filter((appointment) => activeStatuses.includes(appointment.status));
   const completedAppointments = sortedAppointments.filter((appointment) => appointment.status === 'completed');
   const cancelledAppointments = sortedAppointments.filter((appointment) => appointment.status === 'cancelled');
-  const nextAppointment = scheduledAppointments[0];
+  const nextAppointment = scheduledAppointments.find((appointment) => isUpcomingAppointment(appointment, now));
   const pendingTasks = tasks.filter((task) => !task.completed);
-  const recentPatients = Array.from(
-    new Map(sortedAppointments.map((appointment) => [appointment.patient_id || appointment.id, appointment])).values()
-  ).slice(0, 4);
+  const latestAppointmentsByPatient = new Map<string, AppointmentItem>();
+  for (const appointment of [...sortedAppointments].reverse()) {
+    const key = appointment.patient_id || appointment.id;
+    if (!latestAppointmentsByPatient.has(key)) {
+      latestAppointmentsByPatient.set(key, appointment);
+    }
+  }
+  const recentPatients = Array.from(latestAppointmentsByPatient.values()).slice(0, 4);
 
   const profileCompletion = useMemo(() => {
     if (!doctorProfile) return 0;
@@ -1197,6 +1207,30 @@ function AppointmentSkeleton() {
       <div className="h-10 bg-gray-100 rounded-xl w-24" />
     </div>
   );
+}
+
+function toLocalDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function appointmentDateKey(value?: string) {
+  return String(value || '').slice(0, 10);
+}
+
+function appointmentDateTime(appointment: AppointmentItem) {
+  const [year, month, day] = appointmentDateKey(appointment.appointment_date).split('-').map(Number);
+  if (!year || !month || !day) return null;
+
+  const [hours, minutes] = String(appointment.appointment_time || '').slice(0, 5).split(':').map(Number);
+  return new Date(year, month - 1, day, Number.isFinite(hours) ? hours : 0, Number.isFinite(minutes) ? minutes : 0);
+}
+
+function isUpcomingAppointment(appointment: AppointmentItem, now: Date) {
+  const dateTime = appointmentDateTime(appointment);
+  return Boolean(dateTime && dateTime.getTime() >= now.getTime());
 }
 
 function getPatientName(appointment: AppointmentItem) {

@@ -36,11 +36,13 @@ export default function TeleconsultationRoomPage() {
   const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const lastSignalIdRef = useRef(0);
   const pollingRef = useRef<number | null>(null);
+  const pollingInFlightRef = useRef(false);
   const offerRetryRef = useRef<number | null>(null);
   const connectionTimeoutRef = useRef<number | null>(null);
   const mediaHealthRef = useRef<number | null>(null);
   const videoStatsRef = useRef({ framesDecoded: 0, staleChecks: 0 });
   const startingRef = useRef(false);
+  const offerInFlightRef = useRef(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const localPreviewRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({ active: false, offsetX: 0, offsetY: 0 });
@@ -87,13 +89,20 @@ export default function TeleconsultationRoomPage() {
   const publishOffer = useCallback(async (force = false) => {
     const peer = peerRef.current;
     if (!peer) return;
+    // Evita ofertas simultáneas (reintento periódico y aviso de ingreso).
+    if (offerInFlightRef.current) return;
     if (!force && peer.connectionState === 'connected') return;
     if (peer.signalingState !== 'stable') return;
 
-    peer.restartIce?.();
-    const offer = await peer.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
-    await peer.setLocalDescription(offer);
-    await sendSignal('offer', offer);
+    offerInFlightRef.current = true;
+    try {
+      peer.restartIce?.();
+      const offer = await peer.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+      await peer.setLocalDescription(offer);
+      await sendSignal('offer', offer);
+    } finally {
+      offerInFlightRef.current = false;
+    }
   }, [sendSignal]);
 
   const requestVideoRecovery = useCallback(async () => {
@@ -226,6 +235,10 @@ export default function TeleconsultationRoomPage() {
     if (pollingRef.current) return;
 
     pollingRef.current = window.setInterval(async () => {
+      // `setInterval` no espera al ciclo anterior: sin este candado dos ciclos
+      // solapados procesan la misma respuesta y aplican dos veces un SDP.
+      if (pollingInFlightRef.current) return;
+      pollingInFlightRef.current = true;
       try {
         const response = await appointmentAPI.getTeleconsultationSignals(roomId, lastSignalIdRef.current);
         const signals = response.data || [];
@@ -246,13 +259,22 @@ export default function TeleconsultationRoomPage() {
           }
 
           if (signal.type === 'answer') {
-            if (!peer.currentRemoteDescription) {
+            // La respuesta corresponde a la oferta vigente, no solo a la
+            // primera: sin esto una renegociación (recuperación de video o
+            // reingreso) quedaba en `have-local-offer` para siempre.
+            if (peer.signalingState === 'have-local-offer') {
               await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));
               for (const candidate of pendingIceCandidatesRef.current) {
                 await peer.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => null);
               }
               pendingIceCandidatesRef.current = [];
             }
+          }
+
+          // El otro extremo acaba de entrar (o volvió a entrar): el médico
+          // renegocia para que reciba una oferta nueva.
+          if (signal.type === 'join' && room?.is_moderator) {
+            await publishOffer(true);
           }
 
           if (signal.type === 'media-state') {
@@ -274,6 +296,8 @@ export default function TeleconsultationRoomPage() {
         }
       } catch (err) {
         console.error('Signal polling error:', err);
+      } finally {
+        pollingInFlightRef.current = false;
       }
     }, 1200);
   }, [ensurePeer, publishOffer, room?.is_moderator, roomId, sendSignal]);
@@ -352,6 +376,15 @@ export default function TeleconsultationRoomPage() {
       setCallStartedAt(Date.now());
       setStatus(room?.is_moderator ? 'Iniciando sala interna...' : 'Esperando al medico...');
       const peer = ensurePeer();
+      // Avisa al otro extremo para que renegocie: un paciente que refresca la
+      // página o vuelve a entrar necesita una oferta nueva del médico.
+      const joinResponse = await sendSignal('join', {
+        role: room?.is_moderator ? 'moderator' : 'participant',
+      }).catch(() => null);
+      // Arranca el cursor en el id de nuestro propio aviso: así la conexión
+      // nueva no reprocesa ofertas, respuestas e ICE de sesiones anteriores.
+      const joinSignalId = Number((joinResponse as any)?.data?.id || 0);
+      if (joinSignalId > 0) lastSignalIdRef.current = Math.max(lastSignalIdRef.current, joinSignalId);
       startPolling();
       startMediaHealthMonitor();
       if (connectionTimeoutRef.current) window.clearTimeout(connectionTimeoutRef.current);
@@ -514,6 +547,7 @@ export default function TeleconsultationRoomPage() {
     if (connectionTimeoutRef.current) window.clearTimeout(connectionTimeoutRef.current);
     if (mediaHealthRef.current) window.clearInterval(mediaHealthRef.current);
     pollingRef.current = null;
+    pollingInFlightRef.current = false;
     offerRetryRef.current = null;
     connectionTimeoutRef.current = null;
     mediaHealthRef.current = null;
@@ -547,128 +581,268 @@ export default function TeleconsultationRoomPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-[#f6f8fb] p-4 md:p-8">
-        <main className="mx-auto max-w-6xl space-y-6">
-          <section className="rounded-2xl bg-gray-950 p-6 text-white">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <Video className="h-7 w-7 text-violet-300" />
-                <div>
-                  <h1 className="text-3xl font-bold">Teleconsulta interna</h1>
-                  <p className="flex items-center gap-2 text-sm text-gray-300">
-                    <span className={`h-2 w-2 rounded-full ${connectionState === 'connected' ? 'bg-emerald-400' : connectionState === 'failed' ? 'bg-rose-400' : 'bg-amber-400'}`} />
-                    <span>{status}</span>
-                    {joined && <span className="text-gray-500">·</span>}
-                    {joined && <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{formatDuration(elapsedSeconds)}</span>}
-                  </p>
-                </div>
+      <div className="min-h-[100dvh] bg-slate-950 text-slate-100">
+        <div className="mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col gap-3 p-3 sm:p-5">
+          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 backdrop-blur">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-200">
+                <Video className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-bold leading-tight text-white">Teleconsulta</h1>
+                <p className="truncate text-xs text-slate-400">
+                  {room
+                    ? `${room.doctor_first_name} ${room.doctor_last_name} · ${room.patient_first_name} ${room.patient_last_name}`
+                    : 'Sala segura de SaludClick'}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">{status}</p>
               </div>
-              {!joined && !loading && !error && (
-                <button onClick={joinRoom} className="h-11 rounded-xl bg-violet-600 px-5 text-sm font-bold text-white hover:bg-violet-700">
-                  Entrar a la sala
-                </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold ${
+                  connectionState === 'connected'
+                    ? 'bg-emerald-500/10 text-emerald-300'
+                    : connectionState === 'failed'
+                      ? 'bg-rose-500/10 text-rose-300'
+                      : 'bg-amber-500/10 text-amber-200'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    connectionState === 'connected'
+                      ? 'bg-emerald-400'
+                      : connectionState === 'failed'
+                        ? 'bg-rose-400'
+                        : 'bg-amber-400'
+                  }`}
+                />
+                {connectionState === 'connected'
+                  ? 'Conectado'
+                  : connectionState === 'failed'
+                    ? 'Conexión fallida'
+                    : joined
+                      ? 'Conectando...'
+                      : 'Sin iniciar'}
+              </span>
+              {joined && (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/5 px-3 text-xs font-semibold text-slate-300">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  {formatDuration(elapsedSeconds)}
+                </span>
               )}
             </div>
-          </section>
+          </header>
 
           {loading ? (
-            <section className="rounded-2xl border border-gray-200 bg-white p-6 text-gray-500">Cargando sala...</section>
+            <main className="flex flex-1 items-center justify-center rounded-3xl border border-white/10 bg-white/[0.03] p-10 text-sm text-slate-400">
+              Cargando sala...
+            </main>
           ) : error ? (
-            <section className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">{error}</section>
+            <main className="flex flex-1 flex-col items-center justify-center gap-4 rounded-3xl border border-rose-500/20 bg-rose-500/5 p-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-300">
+                <VideoOff className="h-6 w-6" />
+              </span>
+              <p className="max-w-md text-sm text-rose-200">{error}</p>
+              <button
+                onClick={loadRoom}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-slate-200 hover:bg-white/5"
+                type="button"
+              >
+                Reintentar
+              </button>
+            </main>
           ) : room ? (
-            <section className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_1fr]">
-              <aside className="rounded-2xl border border-gray-200 bg-white p-6">
-                <div className="mb-6 flex items-center gap-2">
-                  <CalendarCheck className="h-5 w-5 text-blue-600" />
-                  <h2 className="text-lg font-bold text-gray-900">Informacion</h2>
-                </div>
+            <main className="grid flex-1 gap-3 lg:grid-cols-[1fr_320px]">
+              <section
+                ref={stageRef}
+                style={fullscreen ? { width: '100vw', height: '100dvh', minHeight: '100dvh' } : undefined}
+                className={`relative overflow-hidden rounded-3xl border border-white/10 bg-slate-900 ${
+                  fullscreen
+                    ? 'fixed inset-0 z-[100] h-screen min-h-0 rounded-none'
+                    : 'h-[calc(100dvh-8.5rem)] min-h-[420px] max-h-[820px]'
+                }`}
+              >
+                <video
+                  ref={remoteVideoRef}
+                  autoPlay
+                  muted={!remoteAudioEnabled}
+                  playsInline
+                  className={
+                    fullscreen
+                      ? 'h-full min-h-0 w-full bg-black object-contain'
+                      : 'absolute inset-0 h-full w-full bg-black object-cover'
+                  }
+                />
 
-                <div className="space-y-3">
-                  <Info label="Medico" value={`${room.doctor_first_name} ${room.doctor_last_name}`} />
-                  <Info label="Paciente" value={`${room.patient_first_name} ${room.patient_last_name}`} />
-                  <Info label="Fecha" value={String(room.appointment_date).slice(0, 10)} />
-                  <Info label="Hora" value={String(room.appointment_time).slice(0, 5)} />
-                  <Info label="Rol" value={room.is_moderator ? 'Medico anfitrion' : 'Paciente'} />
-                </div>
-
-                <button onClick={copyRoomLink} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 transition hover:bg-gray-50" type="button">
-                  <Copy className="h-4 w-4" />
-                  Copiar enlace de la sala
-                </button>
-
-                {joined && (
-                  <div className="mt-5 grid grid-cols-3 gap-2">
-                    <button onClick={toggleMic} className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 hover:bg-gray-50" aria-label="Microfono">
-                      {micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5 text-rose-600" />}
-                    </button>
-                    <button onClick={toggleCamera} className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 hover:bg-gray-50" aria-label="Camara">
-                      {cameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5 text-rose-600" />}
-                    </button>
-                    <button onClick={leaveRoom} className="inline-flex h-11 items-center justify-center rounded-xl bg-rose-600 text-white hover:bg-rose-700" aria-label="Salir">
-                      <PhoneOff className="h-5 w-5" />
-                    </button>
+                {!joined && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950 bg-[radial-gradient(circle_at_top,_rgba(139,92,246,0.22),_transparent_55%)] p-6 text-center">
+                    <div className="w-full max-w-sm space-y-5">
+                      <div className="flex items-center justify-center -space-x-3">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-slate-800 text-lg font-bold text-slate-200">
+                          {(room.doctor_first_name || 'M').charAt(0)}
+                        </span>
+                        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-violet-500/20 text-lg font-bold text-violet-100">
+                          {(room.patient_first_name || 'P').charAt(0)}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-xl font-bold">Sala de teleconsulta</p>
+                        <p className="mt-1 text-sm text-slate-400">
+                          {room.doctor_first_name} {room.doctor_last_name} · {room.patient_first_name} {room.patient_last_name}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {String(room.appointment_date).slice(0, 10)} · {String(room.appointment_time).slice(0, 5)}
+                        </p>
+                      </div>
+                      <button
+                        onClick={joinRoom}
+                        type="button"
+                        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 text-sm font-bold text-white shadow-lg shadow-violet-950/50 transition hover:bg-violet-500"
+                      >
+                        <Video className="h-5 w-5" />
+                        Entrar a la sala
+                      </button>
+                      <p className="text-xs text-slate-500">
+                        Se pedirán permisos de cámara y micrófono. La llamada se conecta dentro de SaludClick.
+                      </p>
+                    </div>
                   </div>
                 )}
-              </aside>
 
-              <div className="grid gap-4">
-                <div ref={stageRef} style={fullscreen ? { width: '100vw', height: '100dvh', minHeight: '100dvh' } : undefined} className={`relative min-h-[420px] overflow-hidden rounded-2xl bg-gray-950 ${fullscreen ? 'fixed inset-0 z-[100] h-screen min-h-0 rounded-none' : ''}`}>
-                  <video ref={remoteVideoRef} autoPlay muted={!remoteAudioEnabled} playsInline className={fullscreen ? 'h-full min-h-0 w-full bg-black object-contain' : 'h-[62vh] min-h-[420px] w-full object-cover'} />
-                  {!joined && (
-                    <div className="absolute inset-0 flex items-center justify-center text-center text-white">
-                      <div>
-                        <Video className="mx-auto mb-3 h-12 w-12 text-violet-300" />
-                        <p className="text-lg font-bold">Presiona “Entrar a la sala”</p>
-                        <p className="mt-1 text-sm text-gray-300">La llamada se conecta dentro de SaludClick.</p>
-                      </div>
+                {joined && remoteConnected && !remoteCameraEnabled && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/95 text-center text-white">
+                    <div>
+                      <VideoOff className="mx-auto mb-3 h-12 w-12 text-slate-500" />
+                      <p className="text-lg font-bold">La otra persona apagó la cámara</p>
+                      <p className="mt-1 text-sm text-slate-400">El audio puede continuar activo.</p>
                     </div>
-                  )}
-                  {joined && remoteConnected && !remoteCameraEnabled && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gray-950/90 text-center text-white">
-                      <div>
-                        <VideoOff className="mx-auto mb-3 h-12 w-12 text-gray-400" />
-                        <p className="text-lg font-bold">La otra persona apago la camara</p>
-                        <p className="mt-1 text-sm text-gray-400">El audio puede continuar activo.</p>
+                  </div>
+                )}
+
+                {joined && (
+                  <>
+                    {remoteConnected && !remoteMicEnabled && (
+                      <div className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">
+                        <MicOff className="h-3.5 w-3.5" />Micrófono apagado
                       </div>
+                    )}
+                    <button
+                      onClick={toggleRemoteAudio}
+                      className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-slate-950/70 text-white backdrop-blur hover:bg-slate-900"
+                      type="button"
+                      aria-label={remoteAudioEnabled ? 'Silenciar audio remoto' : 'Activar audio remoto'}
+                      title={remoteAudioEnabled ? 'Silenciar audio remoto' : 'Activar audio remoto'}
+                    >
+                      {remoteAudioEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+                    </button>
+
+                    <div
+                      ref={localPreviewRef}
+                      onPointerDown={startDraggingLocalPreview}
+                      onPointerMove={dragLocalPreview}
+                      onPointerUp={stopDraggingLocalPreview}
+                      onPointerCancel={stopDraggingLocalPreview}
+                      style={localPosition ? { left: localPosition.left, top: localPosition.top, touchAction: 'none' } : { right: 16, bottom: 92, touchAction: 'none' }}
+                      className="absolute h-28 w-40 cursor-grab overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl active:cursor-grabbing sm:h-36 sm:w-48"
+                      title="Mueve tu cámara"
+                    >
+                      <video ref={localVideoRef} autoPlay muted playsInline className="h-full w-full scale-x-[-1] object-cover" />
+                      {!cameraEnabled && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-slate-900 text-center text-white">
+                          <VideoOff className="h-6 w-6 text-rose-300" />
+                          <span className="text-xs">Cámara apagada</span>
+                        </div>
+                      )}
+                      {!micEnabled && (
+                        <span className="absolute bottom-2 left-2 rounded-full bg-rose-600 p-1.5 text-white">
+                          <MicOff className="h-3 w-3" />
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {joined && (
-                    <>
-                      <div className="absolute left-4 top-4 rounded-full bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">
-                        {connectionState === 'connected' ? 'Conectado' : connectionState === 'failed' ? 'Conexion fallida' : 'Conectando...'}
-                      </div>
-                      {remoteConnected && !remoteMicEnabled && <div className="absolute left-4 top-14 inline-flex items-center gap-1.5 rounded-full bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white"><MicOff className="h-3.5 w-3.5" />Microfono apagado</div>}
-                      <button onClick={toggleRemoteAudio} className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80" type="button" aria-label={remoteAudioEnabled ? 'Silenciar audio remoto' : 'Activar audio remoto'} title={remoteAudioEnabled ? 'Silenciar audio remoto' : 'Activar audio remoto'}>
-                        {remoteAudioEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-                      </button>
-                      <div
-                        ref={localPreviewRef}
-                        onPointerDown={startDraggingLocalPreview}
-                        onPointerMove={dragLocalPreview}
-                        onPointerUp={stopDraggingLocalPreview}
-                        onPointerCancel={stopDraggingLocalPreview}
-                        style={localPosition ? { left: localPosition.left, top: localPosition.top, touchAction: 'none' } : { right: 16, bottom: 96, touchAction: 'none' }}
-                        className="absolute h-28 w-40 cursor-grab overflow-hidden rounded-xl border border-white/20 bg-black shadow-2xl active:cursor-grabbing sm:h-36 sm:w-48"
-                        title="Mueve tu cámara"
+
+                    <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/85 p-1.5 text-white shadow-2xl backdrop-blur-xl">
+                      <ActionButton onClick={toggleMic} active={micEnabled} label={micEnabled ? 'Silenciar micrófono' : 'Activar micrófono'}>
+                        {micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+                      </ActionButton>
+                      <ActionButton onClick={toggleCamera} active={cameraEnabled} label={cameraEnabled ? 'Apagar cámara' : 'Encender cámara'}>
+                        {cameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+                      </ActionButton>
+                      <ActionButton onClick={toggleScreenShare} active={sharingScreen} label={sharingScreen ? 'Dejar de compartir' : 'Compartir pantalla'}>
+                        <MonitorUp className="h-5 w-5" />
+                      </ActionButton>
+                      <ActionButton onClick={toggleFullscreen} active={fullscreen} label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}>
+                        {fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+                      </ActionButton>
+                      <button
+                        onClick={leaveRoom}
+                        className="ml-1 inline-flex h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-500"
+                        aria-label="Salir de la sala"
+                        title="Salir de la sala"
+                        type="button"
                       >
-                        <video ref={localVideoRef} autoPlay muted playsInline className="h-full w-full scale-x-[-1] object-cover" />
-                        {!cameraEnabled && <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gray-900 text-center text-white"><VideoOff className="h-6 w-6 text-rose-300" /><span className="text-xs">Camara apagada</span></div>}
-                        {!micEnabled && <span className="absolute bottom-2 left-2 rounded-full bg-rose-600 p-1.5 text-white"><MicOff className="h-3 w-3" /></span>}
-                      </div>
-                      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-gray-950/90 p-2 text-white shadow-2xl backdrop-blur">
-                        <ActionButton onClick={toggleMic} active={micEnabled} label={micEnabled ? 'Silenciar microfono' : 'Activar microfono'}>{micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}</ActionButton>
-                        <ActionButton onClick={toggleCamera} active={cameraEnabled} label={cameraEnabled ? 'Apagar camara' : 'Encender camara'}>{cameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}</ActionButton>
-                        <ActionButton onClick={toggleScreenShare} active={sharingScreen} label={sharingScreen ? 'Dejar de compartir' : 'Compartir pantalla'}><MonitorUp className="h-5 w-5" /></ActionButton>
-                        <ActionButton onClick={toggleFullscreen} active={fullscreen} label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}>{fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}</ActionButton>
-                        <button onClick={leaveRoom} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-rose-600 text-white hover:bg-rose-700" aria-label="Salir de la sala" title="Salir de la sala"><PhoneOff className="h-5 w-5" /></button>
-                      </div>
-                    </>
+                        <PhoneOff className="h-5 w-5" />
+                        <span className="hidden sm:inline">Salir</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </section>
+
+              <aside className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+                <div className="flex items-center gap-2">
+                  <CalendarCheck className="h-5 w-5 text-violet-300" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Detalles de la cita</h2>
+                </div>
+
+                <div className="space-y-2">
+                  <DetailRow label="Médico" value={`${room.doctor_first_name} ${room.doctor_last_name}`} />
+                  <DetailRow label="Paciente" value={`${room.patient_first_name} ${room.patient_last_name}`} />
+                  <DetailRow label="Fecha" value={String(room.appointment_date).slice(0, 10)} />
+                  <DetailRow label="Hora" value={String(room.appointment_time).slice(0, 5)} />
+                  <DetailRow label="Tu rol" value={room.is_moderator ? 'Médico anfitrión' : 'Paciente'} />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${micEnabled ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/10 text-rose-300'}`}>
+                    {micEnabled ? <Mic className="h-3 w-3" /> : <MicOff className="h-3 w-3" />}
+                    {micEnabled ? 'Micrófono activo' : 'Micrófono apagado'}
+                  </span>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${cameraEnabled ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/10 text-rose-300'}`}>
+                    {cameraEnabled ? <Video className="h-3 w-3" /> : <VideoOff className="h-3 w-3" />}
+                    {cameraEnabled ? 'Cámara activa' : 'Cámara apagada'}
+                  </span>
+                  {sharingScreen && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-200">
+                      <MonitorUp className="h-3 w-3" />Compartiendo pantalla
+                    </span>
                   )}
                 </div>
-              </div>
-            </section>
+
+                <div className="mt-auto space-y-2 pt-2">
+                  <button
+                    onClick={copyRoomLink}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+                    type="button"
+                  >
+                    <Copy className="h-4 w-4" />
+                    Copiar enlace de la sala
+                  </button>
+                  {joined && (
+                    <button
+                      onClick={leaveRoom}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/15"
+                      type="button"
+                    >
+                      <PhoneOff className="h-4 w-4" />
+                      Salir de la sala
+                    </button>
+                  )}
+                </div>
+              </aside>
+            </main>
           ) : null}
-        </main>
+        </div>
       </div>
     </ProtectedRoute>
   );
@@ -676,17 +850,27 @@ export default function TeleconsultationRoomPage() {
 
 function ActionButton({ onClick, active, label, children }: { onClick: () => void; active: boolean; label: string; children: ReactNode }) {
   return (
-    <button onClick={onClick} className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition ${active ? 'bg-white/10 hover:bg-white/20' : 'bg-rose-600 hover:bg-rose-700'}`} aria-label={label} title={label}>
+    <button
+      onClick={onClick}
+      type="button"
+      className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border transition ${
+        active
+          ? 'border-white/10 bg-white/10 text-white hover:bg-white/20'
+          : 'border-rose-500/30 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
+      }`}
+      aria-label={label}
+      title={label}
+    >
       {children}
     </button>
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-      <p className="text-xs font-semibold uppercase text-gray-400">{label}</p>
-      <p className="mt-1 font-semibold text-gray-900">{value}</p>
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
+      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
+      <span className="truncate text-sm font-semibold text-slate-200">{value}</span>
     </div>
   );
 }
