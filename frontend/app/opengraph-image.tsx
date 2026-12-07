@@ -1,12 +1,11 @@
 import { headers } from 'next/headers';
 import { ImageResponse } from 'next/og';
+import { SHARE_CARD_SIZE, ShareCard, type ShareCardBrand } from '@/components/ShareCard';
+import { SITE_OG_ALT } from '@/lib/seo';
 
 export const runtime = 'edge';
-export const alt = 'SaludClick, tu salud a un clic de distancia';
-export const size = {
-  width: 1200,
-  height: 630,
-};
+export const alt = SITE_OG_ALT;
+export const size = SHARE_CARD_SIZE;
 export const contentType = 'image/png';
 
 async function getRequestOrigin() {
@@ -24,135 +23,41 @@ async function getRequestOrigin() {
   return `${protocol}://${host}`;
 }
 
+// ImageResponse no puede descargar imágenes desde direcciones privadas
+// (protección SSRF), así que en local dibujamos la marca con texto en vez de
+// pedir el logo al propio host.
+function isPrivateHost(hostname: string) {
+  const host = hostname.toLowerCase();
+
+  return (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  );
+}
+
 export default async function OpenGraphImage() {
   const requestOrigin = await getRequestOrigin();
-  const logoUrl = new URL('/saludclick.png', requestOrigin).toString();
   const siteHost = new URL(requestOrigin).hostname.replace(/^www\./, '');
+  const brand: ShareCardBrand = isPrivateHost(siteHost)
+    ? { kind: 'stacked' }
+    : { kind: 'logo', src: new URL('/saludclick.png', requestOrigin).toString() };
 
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          position: 'relative',
-          overflow: 'hidden',
-          background:
-            'linear-gradient(135deg, #f8fafc 0%, #ecfeff 46%, #dbeafe 100%)',
-          color: '#0f172a',
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          padding: '72px 84px',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            width: 460,
-            height: 460,
-            borderRadius: '50%',
-            right: -110,
-            top: -160,
-            background: 'rgba(14, 165, 233, 0.13)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            width: 340,
-            height: 340,
-            borderRadius: '50%',
-            left: -170,
-            bottom: -210,
-            background: 'rgba(37, 99, 235, 0.11)',
-          }}
-        />
-
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            width: '100%',
-            zIndex: 1,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
-            <img
-              src={logoUrl}
-              alt="SaludClick"
-              width="500"
-              height="161"
-              style={{
-                width: 500,
-                height: 161,
-                objectFit: 'contain',
-                objectPosition: 'left center',
-              }}
-            />
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              maxWidth: 930,
-              gap: 22,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                color: '#0f172a',
-                fontSize: 56,
-                fontWeight: 750,
-                lineHeight: 1.08,
-                letterSpacing: -2,
-              }}
-            >
-              Tu salud, a un clic de distancia
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                color: '#475569',
-                fontSize: 27,
-                lineHeight: 1.4,
-              }}
-            >
-              Encuentra médicos, agenda citas y accede a atención presencial o
-              por teleconsulta.
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              color: '#0369a1',
-              fontSize: 22,
-              fontWeight: 700,
-            }}
-          >
-            <span
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: '50%',
-                background: '#10b981',
-              }}
-            />
-            {siteHost}
-          </div>
-        </div>
-      </div>
+      <ShareCard
+        brand={brand}
+        host={siteHost}
+        title="Tu salud, a un clic de distancia"
+        subtitle="Encuentra médicos, agenda citas y accede a atención presencial o por teleconsulta."
+      />
     ),
-    size
+    SHARE_CARD_SIZE
   );
 }

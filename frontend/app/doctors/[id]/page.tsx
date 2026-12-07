@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import DoctorProfileClient from './DoctorProfileClient';
-import { absoluteUrl, createPageMetadata } from '@/lib/seo';
+import { absoluteUrl, createPageMetadata, shareImageUrl } from '@/lib/seo';
 import { getDoctorForSeo } from '@/lib/server-doctors';
 import { formatDoctorName } from '@/utils/names';
 
@@ -37,6 +37,14 @@ export async function generateMetadata({ params }: DoctorPageProps): Promise<Met
     title: `${name} - ${specialty}`,
     description: `Consulta el perfil de ${name}, especialista en ${specialty} en ${center}, y agenda una cita en SaludClick.`,
     path: `/doctors/${id}`,
+    type: 'profile',
+    image: {
+      url: shareImageUrl({
+        title: name || 'Perfil médico',
+        subtitle: `${specialty} · ${center}`,
+      }),
+      alt: `${name}, ${specialty} en SaludClick`,
+    },
   });
 }
 
