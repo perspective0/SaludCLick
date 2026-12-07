@@ -524,10 +524,17 @@ export default function TeleconsultationRoomPage() {
         await document.exitFullscreen();
         return;
       }
-      // Mobile Safari may not expose fullscreen for a div. In that case,
-      // fullscreen is handled by the fixed fallback state below.
       if (fullscreen) {
         setFullscreen(false);
+        return;
+      }
+      // iOS Safari no pone en pantalla completa un div, pero el vídeo nativo sí.
+      // Sin pantalla completa de elemento, usamos la del reproductor.
+      const video = remoteVideoRef.current as
+        | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+        | null;
+      if (!document.documentElement.requestFullscreen && video?.srcObject && video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
         return;
       }
       if (stageRef.current?.requestFullscreen) {
@@ -654,13 +661,16 @@ export default function TeleconsultationRoomPage() {
             </main>
           ) : room ? (
             <main className="grid flex-1 gap-3 lg:grid-cols-[1fr_320px]">
+              {/* `relative` y `fixed` no pueden convivir: con las dos clases el
+                  elemento se quedaba en el flujo y la pantalla completa salía
+                  desplazada (se notaba sobre todo en móvil). */}
               <section
                 ref={stageRef}
                 style={fullscreen ? { width: '100vw', height: '100dvh', minHeight: '100dvh' } : undefined}
-                className={`relative overflow-hidden rounded-3xl border border-white/10 bg-slate-900 ${
+                className={`overflow-hidden border border-white/10 bg-slate-900 ${
                   fullscreen
-                    ? 'fixed inset-0 z-[100] h-screen min-h-0 rounded-none'
-                    : 'h-[calc(100dvh-8.5rem)] min-h-[420px] max-h-[820px]'
+                    ? 'fixed inset-0 z-[100] h-[100dvh] rounded-none'
+                    : 'relative h-[calc(100dvh-8.5rem)] min-h-[420px] max-h-[820px] rounded-3xl'
                 }`}
               >
                 <video
