@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store';
+import ProtectedRoute from '@/components/ProtectedRoute';
 import { doctorAPI, appointmentAPI, patientAPI } from '@/utils/api';
 import { formatDoctorName } from '@/utils/names';
+import { useToast } from '@/components/Toast';
 
 const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
 
@@ -45,10 +46,10 @@ function formatConsultationDays(days: number[]) {
   return days.length ? days.map((day) => dayNames[day]).join(', ') : 'Sin horarios configurados';
 }
 
-export default function BookingPage() {
+function BookingContent() {
   const params = useParams();
   const router = useRouter();
-  const { isAuthenticated } = useAuthStore();
+  const { showToast } = useToast();
   const doctorId = params.id as string;
 
   const [doctor, setDoctor] = useState<any>(null);
@@ -66,15 +67,11 @@ export default function BookingPage() {
   const [dateError, setDateError] = useState('');
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.push('/login');
-      return;
-    }
     loadDoctor();
     patientAPI.profile()
       .then((response) => setPatientProfile(response.data))
       .catch(() => setPatientProfile(null));
-  }, [isAuthenticated]);
+  }, [doctorId]);
 
   const loadDoctor = async () => {
     try {
@@ -118,7 +115,7 @@ export default function BookingPage() {
     e.preventDefault();
 
     if (!booking.date || !booking.time) {
-      alert('Por favor completa la fecha y hora');
+      showToast('Por favor completa la fecha y hora', 'error');
       return;
     }
 
@@ -133,10 +130,10 @@ export default function BookingPage() {
         healthCenterId: booking.healthCenterId,
       });
 
-      alert('¡Cita agendada exitosamente!');
+      showToast('¡Cita agendada exitosamente! Te esperamos en la fecha seleccionada.', 'success');
       router.push('/patient/dashboard');
     } catch (error: any) {
-      alert(error.message || 'Error al agendar la cita');
+      showToast(error.message || 'Error al agendar la cita', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -198,7 +195,7 @@ export default function BookingPage() {
                 </p>
                 <p>
                   <span className="font-semibold">Calificación:</span> ⭐{' '}
-                  {doctor.average_rating?.toFixed(1)}
+                  {Number(doctor.average_rating || 0).toFixed(1)}
                 </p>
                 <p>
                   <span className="font-semibold">Tarifa:</span> ${consultationPrice}
@@ -354,6 +351,14 @@ export default function BookingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function BookingPage() {
+  return (
+    <ProtectedRoute requiredRole="patient">
+      <BookingContent />
+    </ProtectedRoute>
   );
 }
 

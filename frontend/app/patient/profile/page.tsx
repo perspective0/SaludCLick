@@ -32,6 +32,7 @@ export default function PatientProfilePage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [locationLoading, setLocationLoading] = useState(false);
+  const [locationWarning, setLocationWarning] = useState('');
 
   useEffect(() => {
     loadProfile();
@@ -84,6 +85,7 @@ export default function PatientProfilePage() {
       setSuccess('');
       await patientAPI.updateProfile(form);
       setSuccess('Perfil actualizado correctamente.');
+      setLocationWarning('');
       await loadProfile();
     } catch (err: any) {
       setError(err?.message || 'No se pudo actualizar el perfil.');
@@ -143,7 +145,7 @@ export default function PatientProfilePage() {
                     sector={form.sector}
                     municipality={form.municipality}
                     province={form.province}
-                    onChange={(location) => setForm({ ...form, ...location })}
+                    onChange={(location) => { setForm({ ...form, ...location }); setLocationWarning(''); }}
                     onUseLocation={async () => {
                       if (!navigator.geolocation) {
                         setError('Tu navegador no permite obtener la ubicación.');
@@ -155,18 +157,28 @@ export default function PatientProfilePage() {
                       }
                       setLocationLoading(true);
                       setError('');
+                      setLocationWarning('');
                       setSuccess('Solicitando permiso para acceder a tu ubicación...');
                       const requestLocation = (useHighAccuracy = false) => navigator.geolocation.getCurrentPosition(async (position) => {
                         try {
                           const response = await patientAPI.reverseGeocode(position.coords.latitude, position.coords.longitude);
                           const location = response.data || {};
-                          if (!location.municipality && !location.province) {
-                            throw new Error('La ubicación fue detectada, pero no pudimos asociarla a un municipio. Selecciónalo manualmente.');
-                          }
                           setForm((current) => ({ ...current, ...location }));
-                          setSuccess(location.sector
-                            ? 'Ubicación identificada. Revisa los datos y guarda tu perfil.'
-                            : 'Municipio y provincia identificados. Selecciona o escribe tu sector y guarda tu perfil.');
+                          const detected = Boolean(location.municipality || location.province);
+                          const matchesCatalog =
+                            (!location.municipality || Boolean(findCatalogValue(location.municipality, 'municipality')))
+                            && (!location.province || Boolean(findCatalogValue(location.province, 'province')));
+                          if (!detected) {
+                            setLocationWarning('Detectamos tu ubicación, pero no figura en el catálogo. Escribe tu municipio, provincia y sector a mano.');
+                            setSuccess('');
+                          } else if (!matchesCatalog) {
+                            setLocationWarning('Detectamos tu ubicación fuera del catálogo. Revisa o escribe tu municipio y provincia a mano.');
+                            setSuccess('');
+                          } else {
+                            setSuccess(location.sector
+                              ? 'Ubicación identificada. Revisa los datos y guarda tu perfil.'
+                              : 'Municipio y provincia identificados. Selecciona o escribe tu sector y guarda tu perfil.');
+                          }
                         } catch (err: any) {
                           setError(err?.message || 'No se pudo identificar tu ubicación.');
                           setSuccess('');
@@ -195,6 +207,7 @@ export default function PatientProfilePage() {
                       requestLocation(false);
                     }}
                     locationLoading={locationLoading}
+                    warning={locationWarning}
                   />
                 </div>
                 <div className="md:col-span-2 rounded-2xl border border-gray-200 bg-gray-50 p-4">
@@ -319,6 +332,7 @@ function LocationPicker({
   onChange,
   onUseLocation,
   locationLoading,
+  warning,
 }: {
   sector: string;
   municipality: string;
@@ -326,6 +340,7 @@ function LocationPicker({
   onChange: (location: { sector: string; municipality: string; province: string }) => void;
   onUseLocation: () => void;
   locationLoading: boolean;
+  warning: string;
 }) {
   const [search, setSearch] = useState('');
   const locations = useMemo(() => [
@@ -345,8 +360,6 @@ function LocationPicker({
       .filter((location, index, list) => list.findIndex((item) => item.sector === location.sector && item.municipality === location.municipality && item.province === location.province) === index)
       .slice(0, 50);
   }, [locations, search]);
-
-  const selected = municipality && province;
 
   return (
     <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
@@ -386,22 +399,40 @@ function LocationPicker({
               </div>
             )}
           </div>
-          {selected ? (
-            <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-              <label className="rounded-lg bg-white px-3 py-2">
-                <span className="block text-[11px] font-semibold uppercase text-gray-400">Sector</span>
-                <input
-                  value={sector}
-                  onChange={(event) => onChange({ sector: event.target.value, municipality, province })}
-                  placeholder="Escribe tu sector"
-                  className="mt-1 w-full border-0 p-0 text-sm font-bold text-gray-800 outline-none placeholder:font-normal placeholder:text-gray-400"
-                />
-              </label>
-              <LocationValue label="Municipio" value={municipality} />
-              <LocationValue label="Provincia" value={province} />
-            </div>
-          ) : (
-            <p className="mt-3 text-xs font-semibold text-amber-700">Selecciona una ubicación para completar estos datos.</p>
+          <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+            <label className="rounded-lg bg-white px-3 py-2">
+              <span className="block text-[11px] font-semibold uppercase text-gray-400">Sector</span>
+              <input
+                value={sector}
+                onChange={(event) => onChange({ sector: event.target.value, municipality, province })}
+                placeholder="Escribe tu sector"
+                className="mt-1 w-full border-0 p-0 text-sm font-bold text-gray-800 outline-none placeholder:font-normal placeholder:text-gray-400"
+              />
+            </label>
+            <label className="rounded-lg bg-white px-3 py-2">
+              <span className="block text-[11px] font-semibold uppercase text-gray-400">Municipio</span>
+              <input
+                value={municipality}
+                onChange={(event) => onChange({ sector, municipality: event.target.value, province })}
+                placeholder="Escribe tu municipio"
+                className="mt-1 w-full border-0 p-0 text-sm font-bold text-gray-800 outline-none placeholder:font-normal placeholder:text-gray-400"
+              />
+            </label>
+            <label className="rounded-lg bg-white px-3 py-2">
+              <span className="block text-[11px] font-semibold uppercase text-gray-400">Provincia</span>
+              <input
+                value={province}
+                onChange={(event) => onChange({ sector, municipality, province: event.target.value })}
+                placeholder="Escribe tu provincia"
+                className="mt-1 w-full border-0 p-0 text-sm font-bold text-gray-800 outline-none placeholder:font-normal placeholder:text-gray-400"
+              />
+            </label>
+          </div>
+          {warning && (
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">{warning}</p>
+          )}
+          {!sector && !municipality && !province && (
+            <p className="mt-3 text-xs font-semibold text-amber-700">Busca tu sector arriba o escribe sector, municipio y provincia a mano.</p>
           )}
           <p className="mt-3 text-[11px] text-gray-500">Búsqueda local y ubicación aproximada mediante OpenStreetMap.</p>
         </div>
@@ -418,10 +449,6 @@ function findCatalogValue(value: string, field: 'municipality' | 'province') {
 
 function normalizeLocationText(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-}
-
-function LocationValue({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg bg-white px-3 py-2"><span className="block text-[11px] font-semibold uppercase text-gray-400">{label}</span><span className="font-bold text-gray-800">{value}</span></div>;
 }
 
 function Field({ label, value, onChange, type = 'text', placeholder = '' }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
@@ -443,6 +470,11 @@ function ReadOnly({ label, value }: { label: string; value: string }) {
   return <div><p className="text-sm font-semibold text-gray-700">{label}</p><p className="mt-2 rounded-xl bg-gray-50 px-3 py-3 text-sm text-gray-700">{value || 'N/D'}</p></div>;
 }
 
-function Alert({ message, tone }: { message: string; tone: 'error' | 'success' }) {
-  return <div className={`mb-4 rounded-xl border px-4 py-3 text-sm ${tone === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message}</div>;
+function Alert({ message, tone }: { message: string; tone: 'error' | 'success' | 'warning' }) {
+  const styles = tone === 'error'
+    ? 'border-rose-200 bg-rose-50 text-rose-700'
+    : tone === 'warning'
+      ? 'border-amber-200 bg-amber-50 text-amber-800'
+      : 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  return <div className={`mb-4 rounded-xl border px-4 py-3 text-sm ${styles}`}>{message}</div>;
 }

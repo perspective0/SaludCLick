@@ -73,8 +73,6 @@ export default function AdminCreateHealthCenterPage() {
 
   // Provincias de República Dominicana
   const provincias = [
-    'Distrito Nacional',
-    'Santo Domingo',
     'Santiago',
     'San Cristóbal',
     'La Altagracia',
@@ -216,7 +214,7 @@ export default function AdminCreateHealthCenterPage() {
                         type="text"
                         value={form.city}
                         onChange={(e) => handleChange('city', e.target.value)}
-                        placeholder="Santo Domingo"
+                        placeholder="Santiago"
                         required
                         className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />

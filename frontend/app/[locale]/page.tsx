@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation';
 import { createPageMetadata } from '@/lib/seo';
 
 interface LocalePageProps {
-  params: {
+  params: Promise<{
     locale: string;
-  };
+  }>;
 }
 
 const locales = ['es', 'en'] as const;
@@ -17,21 +17,23 @@ export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-export function generateMetadata({ params }: LocalePageProps): Metadata {
-  const isEnglish = params.locale === 'en';
+export async function generateMetadata({ params }: LocalePageProps): Promise<Metadata> {
+  const { locale } = await params;
+  const isEnglish = locale === 'en';
 
   return createPageMetadata({
     title: isEnglish ? 'SaludClick in English' : 'SaludClick en español',
     description: isEnglish
       ? 'Temporary language landing page for SaludClick.'
       : 'Página temporal de idioma de SaludClick.',
-    path: `/${params.locale}`,
+    path: `/${locale}`,
     noIndex: true,
   });
 }
 
-export default function LocalePage({ params }: LocalePageProps) {
-  const locale = params.locale as Locale;
+export default async function LocalePage({ params }: LocalePageProps) {
+  const { locale: rawLocale } = await params;
+  const locale = rawLocale as Locale;
 
   if (!locales.includes(locale)) {
     notFound();

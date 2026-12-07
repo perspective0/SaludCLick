@@ -2,19 +2,26 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+
 import { doctorAPI, patientAPI } from '@/utils/api';
 import { formatDoctorName } from '@/utils/names';
 import DoctorCard from '@/components/DoctorCard';
 import PatientShell from '@/components/PatientShell';
+import PublicNavbar from '@/components/PublicNavbar';
 import { useI18n } from '@/i18n';
-import { ArrowLeft, Building2, MapPin, Search, SlidersHorizontal, Sparkles, Stethoscope, Video } from 'lucide-react';
+import {
+  Building2,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Stethoscope,
+  Video,
+} from 'lucide-react';
 
 export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?: any[] }) {
   const { locale } = useI18n();
   const en = locale === 'en';
-  const router = useRouter();
   const [doctors, setDoctors] = useState<any[]>(initialDoctors);
   const [loading, setLoading] = useState(initialDoctors.length === 0);
   const [specialty, setSpecialty] = useState('');
@@ -37,6 +44,14 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
       }
     }
     loadHealthCenters();
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialSpecialty = params.get('specialty');
+    const initialCenter = params.get('healthCenter');
+    if (initialSpecialty) setSpecialty(initialSpecialty);
+    if (initialCenter) setHealthCenter(initialCenter);
   }, []);
 
   useEffect(() => {
@@ -100,6 +115,11 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
     'Neurología',
   ];
 
+  const doctorSpecialties = Array.from(
+    new Set(doctors.flatMap((doctor) => (Array.isArray(doctor.specialties) ? doctor.specialties : [])))
+  ).sort((a, b) => a.localeCompare(b));
+  const specialtyOptions = doctorSpecialties.length ? doctorSpecialties : specialties;
+
   const recommendedDoctors = useMemo(() => {
     const term = search.trim().toLowerCase();
     const patientCity = findKnownLocation(location);
@@ -144,37 +164,21 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
   const recognizedLocation = findKnownLocation(location);
 
   const content = (
-    <div className="relative min-h-screen overflow-hidden bg-[#eef5f8]">
+    <div className="relative min-h-screen overflow-hidden bg-[#F5FAFF] text-[#0A2138] dark:bg-[#051829] dark:text-[#EAF4FF]">
+      {user?.role !== 'patient' && <PublicNavbar />}
       <div className="pointer-events-none absolute -left-24 top-24 h-80 w-80 rounded-full bg-cyan-300/30 blur-3xl" />
       <div className="pointer-events-none absolute right-[-120px] top-10 h-96 w-96 rounded-full bg-blue-400/25 blur-3xl" />
       <div className="pointer-events-none absolute bottom-0 left-1/2 h-72 w-72 rounded-full bg-emerald-300/20 blur-3xl" />
 
       <div className={`relative mx-auto max-w-7xl ${user?.role === 'patient' ? 'px-0 py-0' : 'px-4 py-8 md:px-8'}`}>
-        {user?.role !== 'patient' && (
-        <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <Link href="/" className="inline-flex items-center gap-3">
-            <span className="flex h-14 w-44 items-center justify-center rounded-2xl bg-white px-4 shadow-md ring-1 ring-white/70">
-              <Image src="/saludclick.png" alt="SaludClick" width={220} height={80} className="h-10 w-auto object-contain" priority />
-            </span>
-          </Link>
-          <button
-            onClick={() => router.back()}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/70 bg-white/80 px-4 text-sm font-semibold text-gray-700 shadow-sm backdrop-blur hover:bg-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {en ? 'Back' : 'Volver'}
-          </button>
-        </header>
-        )}
-
-        <section className="mb-8 rounded-3xl bg-gray-950 px-6 py-8 text-white shadow-2xl md:px-10">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px] lg:items-end">
+        <section className="mb-8 rounded-[24px] bg-[#05213F] px-6 py-8 text-white shadow-2xl md:px-10">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px] lg:items-end">
             <div>
               <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-cyan-100">
                 <Sparkles className="h-4 w-4" />
                 {en ? 'Verified professionals' : 'Profesionales verificados'}
               </div>
-              <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white drop-shadow-[0_3px_18px_rgba(125,211,252,0.4)] md:text-5xl">
+              <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white md:text-5xl">
                 {en ? 'Find the right doctor for your next visit' : 'Encuentra el médico ideal para tu próxima consulta'}
               </h1>
               <p className="mt-4 max-w-2xl text-base font-medium text-cyan-50">
@@ -188,15 +192,15 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
           </div>
         </section>
 
-        <section className="mb-8 rounded-2xl border border-white/70 bg-white/85 p-4 shadow-lg backdrop-blur">
+        <section className="mb-8 rounded-[20px] border border-[#DBE7F4] bg-white/90 p-4 shadow-[0_16px_40px_rgba(0,74,172,0.08)] backdrop-blur dark:border-[#16385A] dark:bg-[#0A2138]/90">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_220px_220px_auto]">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6F86] dark:text-[#A4B8CD]" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={en ? 'Search by doctor, specialty or center...' : 'Buscar por médico, especialidad o centro...'}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                className="h-11 w-full rounded-xl border border-[#DBE7F4] bg-[#F5FAFF] pl-9 pr-3 text-sm text-[#0A2138] outline-none transition focus:border-[#5EC4FF] focus:ring-2 focus:ring-[#5EC4FF]/30 dark:border-[#16385A] dark:bg-[#0D2C47] dark:text-[#EAF4FF]"
               />
             </div>
             <select
@@ -205,10 +209,10 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
                 setSpecialty(event.target.value);
                 setPage(1);
               }}
-              className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+              className="h-11 rounded-xl border border-[#DBE7F4] bg-[#F5FAFF] px-3 text-sm text-[#0A2138] outline-none transition focus:border-[#5EC4FF] focus:ring-2 focus:ring-[#5EC4FF]/30 dark:border-[#16385A] dark:bg-[#0D2C47] dark:text-[#EAF4FF]"
             >
               <option value="">{en ? 'All specialties' : 'Todas las especialidades'}</option>
-              {specialties.map((spec) => (
+              {specialtyOptions.map((spec) => (
                 <option key={spec} value={spec}>{translateSpecialty(spec, en)}</option>
               ))}
             </select>
@@ -218,7 +222,7 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
                 setHealthCenter(event.target.value);
                 setPage(1);
               }}
-              className="h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+              className="h-11 rounded-xl border border-[#DBE7F4] bg-[#F5FAFF] px-3 text-sm text-[#0A2138] outline-none transition focus:border-[#5EC4FF] focus:ring-2 focus:ring-[#5EC4FF]/30 dark:border-[#16385A] dark:bg-[#0D2C47] dark:text-[#EAF4FF]"
             >
               <option value="">{en ? 'All centers' : 'Todos los centros'}</option>
               {healthCenters.map((center) => (
@@ -228,7 +232,9 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
             <button
               onClick={() => setTeleconsultationOnly(!teleconsultationOnly)}
               className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${
-                teleconsultationOnly ? 'border-violet-600 bg-violet-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                teleconsultationOnly
+                  ? 'border-violet-600 bg-violet-600 text-white'
+                  : 'border-[#DBE7F4] bg-white text-[#0A2138] hover:bg-[#F5FAFF] dark:border-[#16385A] dark:bg-[#0A2138] dark:text-[#EAF4FF] dark:hover:bg-[#0D2C47]'
               }`}
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -237,18 +243,20 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
           </div>
           <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto]">
             <div className="relative">
-              <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B6F86] dark:text-[#A4B8CD]" />
               <input
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
                 placeholder={en ? 'Enter your town or city, not the full address' : 'Escribe tu pueblo o ciudad, no la dirección completa'}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                className="h-11 w-full rounded-xl border border-[#DBE7F4] bg-[#F5FAFF] pl-9 pr-3 text-sm text-[#0A2138] outline-none transition focus:border-[#5EC4FF] focus:ring-2 focus:ring-[#5EC4FF]/30 dark:border-[#16385A] dark:bg-[#0D2C47] dark:text-[#EAF4FF]"
               />
             </div>
             <button
               onClick={() => setRecommendByLocation(!recommendByLocation)}
               className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${
-                recommendByLocation ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                recommendByLocation
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-[#DBE7F4] bg-white text-[#0A2138] hover:bg-[#F5FAFF] dark:border-[#16385A] dark:bg-[#0A2138] dark:text-[#EAF4FF] dark:hover:bg-[#0D2C47]'
               }`}
             >
               <MapPin className="h-4 w-4" />
@@ -256,11 +264,11 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
             </button>
           </div>
           {recommendByLocation && location && (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
               <Building2 className="h-4 w-4" />
               {recognizedLocation && recommendedCount
                 ? (en ? `${recommendedCount} doctors sorted by approximate distance from ${location}` : `${recommendedCount} médicos ordenados por cercanía aproximada a ${location}`)
-                : (en ? 'Use only the town or city, for example: Santiago, Moca, Baní or Santo Domingo.' : 'Usa solo el pueblo o ciudad, por ejemplo: Santiago, Moca, Baní o Santo Domingo.')}
+                : (en ? 'Use only the town or city, for example: Santiago, Moca, Baní or La Vega.' : 'Usa solo el pueblo o ciudad, por ejemplo: Santiago, Moca, Baní o La Vega.')}
             </div>
           )}
         </section>
@@ -290,11 +298,11 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-white/70 bg-white/85 p-12 text-center shadow-lg backdrop-blur">
-            <Stethoscope className="mx-auto mb-4 h-12 w-12 text-gray-300" />
-            <p className="font-semibold text-gray-800">{en ? 'No doctors found' : 'No se encontraron médicos'}</p>
-            <p className="mt-1 text-sm text-gray-500">{en ? 'Change the filters or view the full list again.' : 'Cambia los filtros o vuelve a ver todo el listado.'}</p>
-            <Link href="/doctors" className="mt-5 inline-flex h-10 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">
+          <div className="rounded-[20px] border border-[#DBE7F4] bg-white/90 p-12 text-center shadow-lg backdrop-blur dark:border-[#16385A] dark:bg-[#0A2138]/90">
+            <Stethoscope className="mx-auto mb-4 h-12 w-12 text-[#94A3B8]" />
+            <p className="font-semibold text-[#0A2138] dark:text-[#EAF4FF]">{en ? 'No doctors found' : 'No se encontraron médicos'}</p>
+            <p className="mt-1 text-sm text-[#5B6F86] dark:text-[#A4B8CD]">{en ? 'Change the filters or view the full list again.' : 'Cambia los filtros o vuelve a ver todo el listado.'}</p>
+            <Link href="/doctors" className="mt-5 inline-flex h-10 items-center rounded-xl bg-[#004AAC] px-4 text-sm font-semibold text-white transition hover:bg-[#003A88] dark:bg-[#5EC4FF] dark:text-[#05213F]">
               {en ? 'View all doctors' : 'Ver todos los médicos'}
             </Link>
           </div>
@@ -305,7 +313,7 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
 
   if (user?.role === 'patient') {
     return (
-      <PatientShell title={en ? 'Doctors' : 'Médicos'} subtitle={en ? 'Find professionals and book your next visit' : 'Encuentra profesionales y agenda tu próxima consulta'}>
+      <PatientShell title={en ? 'Doctors' : 'Médicos'} subtitle={en ? 'Find professionals and book your next visit' : 'Encuentra profesionales y agenda tu próxima consulta'} hideBack>
         <div className="-mx-4 -my-6 md:-mx-8">{content}</div>
       </PatientShell>
     );
@@ -316,7 +324,7 @@ export default function DoctorsClient({ initialDoctors = [] }: { initialDoctors?
 
 function HeroStat({ label, value, icon: Icon }: { label: string; value: number; icon: any }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
+    <div className="rounded-[18px] border border-white/10 bg-white/10 p-4">
       <Icon className="mb-3 h-5 w-5 text-cyan-200" />
       <p className="text-2xl font-bold">{value}</p>
       <p className="text-xs text-gray-300">{label}</p>
@@ -340,11 +348,11 @@ function translateSpecialty(specialty: string, en: boolean) {
 
 function DoctorSkeleton() {
   return (
-    <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm">
-      <div className="mb-4 h-48 animate-pulse rounded-xl bg-gray-100" />
-      <div className="mb-2 h-5 w-36 animate-pulse rounded bg-gray-100" />
-      <div className="mb-4 h-4 w-48 animate-pulse rounded bg-gray-100" />
-      <div className="h-20 animate-pulse rounded-xl bg-gray-100" />
+    <div className="rounded-[18px] border border-[#DBE7F4] bg-white/90 p-4 shadow-sm dark:border-[#16385A] dark:bg-[#0A2138]/90">
+      <div className="mb-4 h-44 animate-pulse rounded-[14px] bg-[#E8F2FF] dark:bg-[#0D2C47]" />
+      <div className="mb-2 h-5 w-36 animate-pulse rounded bg-[#E8F2FF] dark:bg-[#0D2C47]" />
+      <div className="mb-4 h-4 w-48 animate-pulse rounded bg-[#E8F2FF] dark:bg-[#0D2C47]" />
+      <div className="h-20 animate-pulse rounded-xl bg-[#E8F2FF] dark:bg-[#0D2C47]" />
     </div>
   );
 }
@@ -394,12 +402,7 @@ const DOMINICAN_LOCATIONS: Record<string, Coordinates> = {
   'santiago': { lat: 19.4517, lng: -70.697 },
   'santiago rodriguez': { lat: 19.4719, lng: -71.3417 },
   'santiago rodríguez': { lat: 19.4719, lng: -71.3417 },
-  'santo domingo': { lat: 18.4861, lng: -69.9312 },
   'valverde': { lat: 19.5519, lng: -71.0781 },
-  'distrito nacional': { lat: 18.4861, lng: -69.9312 },
-  'santo domingo este': { lat: 18.4885, lng: -69.8571 },
-  'santo domingo norte': { lat: 18.5489, lng: -69.9063 },
-  'santo domingo oeste': { lat: 18.5001, lng: -70.0017 },
   'santiago de los caballeros': { lat: 19.4517, lng: -70.697 },
   jarabacoa: { lat: 19.1167, lng: -70.6333 },
   constanza: { lat: 18.9092, lng: -70.744 },

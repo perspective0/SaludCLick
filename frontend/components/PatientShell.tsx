@@ -62,6 +62,7 @@ export default function PatientShell({
   const defaultBackHref = getPatientBackHref(pathname);
   const resolvedBackHref = backHref || defaultBackHref;
   const showBack = !hideBack && Boolean(resolvedBackHref);
+  const resolvedBackLabel = en && backLabel === 'Volver' ? 'Back' : backLabel;
 
   return (
     <div translate="no" className="dashboard-shell min-h-screen text-gray-950 dark:text-slate-100">
@@ -99,6 +100,7 @@ export default function PatientShell({
                       Documentos: en ? 'Documents' : item.label,
                       Perfil: en ? 'Profile' : item.label,
                       'Ayuda y sugerencias': en ? 'Help and feedback' : item.label,
+                      'Mi turno': en ? 'My turn' : item.label,
                     } as Record<string, string>)[item.label] || item.label}
                   </Link>
                 );
@@ -149,7 +151,7 @@ export default function PatientShell({
                     className="hidden h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:inline-flex"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    {backLabel}
+                    {resolvedBackLabel}
                   </Link>
                 )}
                 <div className="min-w-0">
@@ -171,7 +173,7 @@ export default function PatientShell({
                 className="mb-4 inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:hidden"
               >
                 <ArrowLeft className="h-4 w-4" />
-                {backLabel}
+                {resolvedBackLabel}
               </Link>
             )}
             {children}

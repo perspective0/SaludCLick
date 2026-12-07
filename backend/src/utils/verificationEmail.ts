@@ -69,7 +69,7 @@ export function buildVerificationEmail(options: { name?: string | null; link: st
         <tr>
           <td style="padding:22px 32px 28px;">
             <p style="margin:0;font-size:12px;line-height:1.6;color:#94a3b8;">
-              SaludClick · Santo Domingo, República Dominicana<br>
+              SaludClick · Santiago, República Dominicana<br>
               Este es un correo automático, no respondas a este mensaje.
             </p>
           </td>
@@ -91,7 +91,7 @@ export function buildVerificationEmail(options: { name?: string | null; link: st
     'Si no creaste una cuenta en SaludClick, ignorá este mensaje y no se activará nada.',
     '',
     'SaludClick · Tu salud, a un clic de distancia',
-    'Santo Domingo, República Dominicana',
+    'Santiago, República Dominicana',
     'Este es un correo automático, no respondas a este mensaje.',
   ].join('\n');
 

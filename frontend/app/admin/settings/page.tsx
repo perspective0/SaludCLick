@@ -430,7 +430,7 @@ export default function AdminSettingsPage() {
                               onChange={(e) => setGeneralSettings({...generalSettings, timezone: e.target.value})}
                               className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
-                              <option value="America/Santo_Domingo">America/Santo Domingo (GMT-4)</option>
+                              <option value="America/Santo_Domingo">República Dominicana (GMT-4)</option>
                               <option value="America/New_York">America/New York (GMT-5)</option>
                               <option value="America/Mexico_City">America/Mexico City (GMT-6)</option>
                               <option value="America/Bogota">America/Bogota (GMT-5)</option>

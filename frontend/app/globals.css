@@ -572,3 +572,16 @@ input[type='time']::-webkit-calendar-picker-indicator {
   filter: brightness(0) saturate(100%) invert(32%) sepia(91%) saturate(1775%) hue-rotate(210deg) brightness(93%) contrast(92%);
   cursor: pointer;
 }
+
+/* Heartbeat animation for the navbar/footer logo. */
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  6% { transform: scale(1.1); }
+  12% { transform: scale(1); }
+  18% { transform: scale(1.06); }
+  26% { transform: scale(1); }
+}
+.brand-heart { animation: heartbeat 4.2s ease-in-out infinite; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .brand-heart { animation: none !important; }
+}

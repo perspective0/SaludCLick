@@ -1,5 +1,5 @@
 self.addEventListener('install', (event) => {
-  const cacheName = 'saludclick-pwa-v2';
+  const cacheName = 'saludclick-pwa-v3';
   const appShell = [
     '/offline',
     '/manifest.webmanifest',
@@ -31,7 +31,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const currentCache = 'saludclick-pwa-v2';
+  const currentCache = 'saludclick-pwa-v3';
 
   event.waitUntil(
     Promise.all([
@@ -58,6 +58,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const requestUrl = new URL(request.url);
+
+  // No interceptar upgrades de WebSocket ni HMR de Next.js
+  if (request.headers.get('upgrade') === 'websocket') return;
+  if (requestUrl.pathname.startsWith('/_next/hmr') || requestUrl.pathname.startsWith('/_next/webpack-hmr')) return;
   if (requestUrl.origin !== self.location.origin) return;
   if (
     requestUrl.pathname.startsWith('/api/') ||
@@ -88,7 +92,7 @@ self.addEventListener('fetch', (event) => {
 
         const responseToCache = networkResponse.clone();
         caches
-          .open('saludclick-pwa-v2')
+          .open('saludclick-pwa-v3')
           .then((cache) => cache.put(request, responseToCache));
 
         return networkResponse;

@@ -155,7 +155,7 @@ export const getTimeline = async (req: Request, res: Response) => {
        SELECT id, 'prescription' AS type, 'Receta emitida' AS title, medications::text AS detail, created_at AS event_date
        FROM prescriptions WHERE patient_id = $1 AND doctor_id = $2
        UNION ALL
-       SELECT id, 'appointment' AS type, COALESCE(reason_for_visit, 'Cita medica') AS title, status AS detail, appointment_date::timestamp AS event_date
+       SELECT id, 'appointment' AS type, COALESCE(reason_for_visit, 'Cita medica') AS title, status::text AS detail, appointment_date::timestamp AS event_date
        FROM appointments WHERE patient_id = $1 AND doctor_id = $2
        UNION ALL
        SELECT id, 'diagnosis' AS type, diagnosis AS title, COALESCE(icd10_code, status) AS detail, diagnosis_date AS event_date

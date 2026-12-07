@@ -1,11 +1,19 @@
 'use client';
 
-import Image from 'next/image';
-import Link from 'next/link';
 import { FormEvent, useState } from 'react';
-import { House, Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, HelpCircle, Mail, MapPin, MessageSquare } from 'lucide-react';
+import PublicNavbar from '@/components/PublicNavbar';
+import PublicFooter from '@/components/PublicFooter';
 import { useI18n } from '@/i18n';
 import { maskPhone } from '@/utils/inputMasks';
+
+const SUPPORT_EMAIL = 'francisco.leocadio@saludclick.com.do';
+
+const inputClass =
+  'h-11 w-full rounded-xl border border-[#DBE7F4] bg-white px-3 text-sm text-[#0A2138] outline-none transition focus:border-[#004AAC] focus:ring-2 focus:ring-[#5EC4FF]/40 dark:border-[#16385A] dark:bg-[#03101D] dark:text-white dark:focus:border-[#5EC4FF]';
+
+const labelClass = 'mb-1 block text-sm font-semibold text-[#0A2138] dark:text-[#EAF4FF]';
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
@@ -29,108 +37,132 @@ export default function ContactPage() {
       ].join('\n')
     );
 
-    window.location.href = `mailto:francisco.leocadio@saludclick.com.do?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
     setSent(true);
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-950">
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/88 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
-          <Link href="/">
-            <Image src="/saludclick.png" alt="SaludClick" width={260} height={120} className="h-11 w-auto" />
-          </Link>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden items-center gap-4 text-sm font-semibold text-slate-600 lg:flex">
-              <Link href="/" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">
-                <House className="h-4 w-4" />
-                {en ? 'Back to home' : 'Volver al inicio'}
-              </Link>
-              <Link href="/about" className="hover:text-sky-700">{en ? 'About us' : 'Sobre nosotros'}</Link>
-              <Link href="/faq" className="hover:text-sky-700">FAQ</Link>
-              <Link href="/contact" className="text-sky-700">{en ? 'Contact' : 'Contacto'}</Link>
-              <Link href="/developer" className="hover:text-sky-700">{en ? 'Developer' : 'Desarrollador'}</Link>
-            </div>
-            <Link href="/login" className="rounded-lg bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-700 ring-1 ring-sky-100 hover:bg-sky-100">{en ? 'Sign in' : 'Iniciar sesión'}</Link>
-            <Link href="/register" className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-slate-950/15 hover:bg-sky-700">{en ? 'Create account' : 'Registrarse'}</Link>
+    <div className="min-h-screen bg-[#F5FAFF] text-[#0A2138] dark:bg-[#051829] dark:text-[#EAF4FF]">
+      <PublicNavbar />
+
+      <main>
+        <section className="relative overflow-hidden border-b border-[#DBE7F4] bg-white dark:border-[#16385A] dark:bg-[#03101D]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_30rem_at_12%_8%,rgba(94,196,255,0.2),transparent_62%)]"
+          />
+          <div className="relative mx-auto w-full max-w-[1000px] px-6 py-16 lg:py-20">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#DBE7F4] bg-[#E8F2FF] px-3 py-1 text-xs font-bold uppercase tracking-[0.09em] text-[#004AAC] dark:border-[#16385A] dark:bg-[#0D2C47] dark:text-[#5EC4FF]">
+              <MessageSquare className="h-3.5 w-3.5" />
+              {en ? 'Get in touch' : 'Contacto'}
+            </p>
+            <h1 className="mt-5 max-w-[22ch] text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-[1.1] tracking-tight text-[#0A2138] dark:text-white">
+              {en ? 'Let’s talk about SaludClick' : 'Hablemos de SaludClick'}
+            </h1>
+            <p className="mt-5 max-w-[60ch] text-[17px] leading-8 text-[#5B6F86] dark:text-[#A4B8CD]">
+              {en
+                ? 'For support, medical requests, health centers or partnerships, you can reach us through our main channels.'
+                : 'Para soporte, solicitudes médicas, centros de salud o colaboraciones, puedes escribirnos por los canales principales.'}
+            </p>
           </div>
-        </div>
-        <nav className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3 text-sm font-semibold text-slate-600 md:px-8 lg:hidden">
-          <Link href="/" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">
-            <House className="h-4 w-4" />
-            {en ? 'Back to home' : 'Volver al inicio'}
-          </Link>
-          <Link href="/about" className="shrink-0 rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-sky-700">{en ? 'About us' : 'Sobre nosotros'}</Link>
-          <Link href="/faq" className="shrink-0 rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-sky-700">FAQ</Link>
-          <Link href="/contact" className="shrink-0 rounded-lg px-3 py-2 bg-sky-50 text-sky-700">{en ? 'Contact' : 'Contacto'}</Link>
-          <Link href="/developer" className="shrink-0 rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-sky-700">{en ? 'Developer' : 'Desarrollador'}</Link>
-        </nav>
-      </header>
+        </section>
 
-      <section className="mx-auto max-w-5xl px-4 py-12 md:px-8">
-        <div className="mb-8">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-sky-100 px-3 py-1 text-sm font-bold text-sky-700">
-            <MessageSquare className="h-4 w-4" />
-            {en ? 'Contact' : 'Contacto'}
-          </div>
-          <h1 className="text-4xl font-black md:text-5xl">{en ? 'Let’s talk about SaludClick' : 'Hablemos de SaludClick'}</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600">
-            {en ? 'For support, medical requests, health centers or partnerships, you can reach us through our main channels.' : 'Para soporte, solicitudes médicas, centros de salud o colaboraciones, puedes escribirnos por los canales principales.'}
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          <ContactCard icon={Mail} title={en ? 'Email' : 'Correo'} text="francisco.leocadio@saludclick.com.do" href="mailto:francisco.leocadio@saludclick.com.do" />
-          <ContactCard icon={Phone} title={en ? 'Phone' : 'Telefono'} text={en ? 'Official number to be configured' : 'Configurar numero oficial'} href="#" />
-          <ContactCard icon={MapPin} title={en ? 'Location' : 'Ubicacion'} text={en ? 'Dominican Republic' : 'Republica Dominicana'} href="#" />
-        </div>
-
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <MessageSquare className="mb-4 h-7 w-7 text-sky-600" />
-          <h2 className="text-2xl font-black">{en ? 'Send a message' : 'Enviar mensaje'}</h2>
-          <form onSubmit={handleSubmit} className="mt-5 grid gap-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label={en ? 'Full name' : 'Nombre completo'} name="name" placeholder={en ? 'Your name' : 'Tu nombre'} required />
-              <Field label={en ? 'Email address' : 'Correo electronico'} name="email" placeholder="correo@ejemplo.com" type="email" required />
-              <Field label={en ? 'Phone' : 'Telefono'} name="phone" placeholder="+1 829-555-1234" mask={maskPhone} />
-              <label>
-                <span className="mb-1 block text-sm font-semibold text-slate-700">{en ? 'Request type' : 'Tipo de consulta'}</span>
-                <select
-                  name="type"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-sky-500"
-                  defaultValue={en ? 'Support' : 'Soporte'}
-                >
-                  <option>{en ? 'Support' : 'Soporte'}</option>
-                  <option>{en ? 'Medical request' : 'Solicitud médica'}</option>
-                  <option>{en ? 'Health center' : 'Centro de salud'}</option>
-                  <option>{en ? 'Partnership or collaboration' : 'Alianza o colaboracion'}</option>
-                  <option>{en ? 'Other' : 'Otro'}</option>
-                </select>
-              </label>
-            </div>
-            <Field label={en ? 'Subject' : 'Asunto'} name="subject" placeholder={en ? 'Message subject' : 'Motivo del mensaje'} required />
-            <label>
-              <span className="mb-1 block text-sm font-semibold text-slate-700">{en ? 'Message' : 'Mensaje'}</span>
-              <textarea
-                name="message"
-                rows={6}
-                required
-                placeholder={en ? 'Briefly describe what you need...' : 'Describe brevemente lo que necesitas...'}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+        <section className="bg-[#F5FAFF] py-16 dark:bg-[#051829]">
+          <div className="mx-auto w-full max-w-[1000px] px-6">
+            <div className="grid gap-4 md:grid-cols-3">
+              <ContactCard
+                icon={Mail}
+                title={en ? 'Email' : 'Correo'}
+                text={SUPPORT_EMAIL}
+                href={`mailto:${SUPPORT_EMAIL}`}
               />
-            </label>
-            {sent && (
-              <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
-                {en ? 'Your email client opened with the message prepared.' : 'Se abrio tu cliente de correo con el mensaje preparado.'}
+              <ContactCard
+                icon={MapPin}
+                title={en ? 'Location' : 'Ubicación'}
+                text={en ? 'Dominican Republic' : 'República Dominicana'}
+                href="#"
+              />
+              <ContactCard
+                icon={HelpCircle}
+                title={en ? 'Help center' : 'Centro de ayuda'}
+                text={en ? 'Guides and quick answers before writing to us.' : 'Guías y respuestas rápidas antes de escribirnos.'}
+                href="/ayuda"
+              />
+            </div>
+
+            <div className="mt-8 rounded-[20px] border border-[#DBE7F4] bg-white p-6 shadow-[0_16px_40px_rgba(0,74,172,0.08)] md:p-8 dark:border-[#16385A] dark:bg-[#0A2138]">
+              <h2 className="text-2xl font-semibold tracking-tight text-[#0A2138] dark:text-white">
+                {en ? 'Send a message' : 'Enviar mensaje'}
+              </h2>
+              <p className="mt-2 text-[14.5px] text-[#5B6F86] dark:text-[#A4B8CD]">
+                {en
+                  ? 'Complete the form and your email app will open with the message ready to send.'
+                  : 'Completa el formulario y se abrirá tu correo con el mensaje listo para enviar.'}
               </p>
-            )}
-            <button type="submit" className="inline-flex h-11 items-center justify-center rounded-xl bg-sky-600 px-5 text-sm font-bold text-white hover:bg-sky-700 md:w-fit">
-              {en ? 'Send message' : 'Enviar mensaje'}
-            </button>
-          </form>
-        </div>
-      </section>
-    </main>
+              <form onSubmit={handleSubmit} className="mt-6 grid gap-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field label={en ? 'Full name' : 'Nombre completo'} name="name" placeholder={en ? 'Your name' : 'Tu nombre'} required />
+                  <Field label={en ? 'Email address' : 'Correo electrónico'} name="email" placeholder="correo@ejemplo.com" type="email" required />
+                  <Field
+                    label={en ? 'Phone' : 'Teléfono'}
+                    name="phone"
+                    placeholder="+1 829-555-1234"
+                    mask={maskPhone}
+                  />
+                  <label>
+                    <span className={labelClass}>{en ? 'Request type' : 'Tipo de consulta'}</span>
+                    <select name="type" className={inputClass} defaultValue={en ? 'Support' : 'Soporte'}>
+                      <option>{en ? 'Support' : 'Soporte'}</option>
+                      <option>{en ? 'Medical request' : 'Solicitud médica'}</option>
+                      <option>{en ? 'Health center' : 'Centro de salud'}</option>
+                      <option>{en ? 'Partnership or collaboration' : 'Alianza o colaboración'}</option>
+                      <option>{en ? 'Other' : 'Otro'}</option>
+                    </select>
+                  </label>
+                </div>
+                <Field label={en ? 'Subject' : 'Asunto'} name="subject" placeholder={en ? 'Message subject' : 'Motivo del mensaje'} required />
+                <label>
+                  <span className={labelClass}>{en ? 'Message' : 'Mensaje'}</span>
+                  <textarea
+                    name="message"
+                    rows={6}
+                    required
+                    placeholder={en ? 'Briefly describe what you need...' : 'Describe brevemente lo que necesitas...'}
+                    className="w-full rounded-xl border border-[#DBE7F4] bg-white px-3 py-3 text-sm text-[#0A2138] outline-none transition focus:border-[#004AAC] focus:ring-2 focus:ring-[#5EC4FF]/40 dark:border-[#16385A] dark:bg-[#03101D] dark:text-white dark:focus:border-[#5EC4FF]"
+                  />
+                </label>
+                {sent && (
+                  <p className="rounded-xl bg-[#E8F2FF] px-4 py-3 text-sm font-semibold text-[#004AAC] dark:bg-[#0D2C47] dark:text-[#5EC4FF]">
+                    {en
+                      ? 'Your email client opened with the message prepared.'
+                      : 'Se abrió tu cliente de correo con el mensaje preparado.'}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="inline-flex h-11 items-center justify-center rounded-xl bg-[#004AAC] px-5 text-sm font-bold text-white transition hover:bg-[#003A88] dark:bg-[#5EC4FF] dark:text-[#05213F] dark:hover:bg-[#8ED6FF] md:w-fit"
+                >
+                  {en ? 'Send message' : 'Enviar mensaje'}
+                </button>
+              </form>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-6">
+              <Link href="/para-medicos" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#004AAC] transition hover:gap-2.5 dark:text-[#5EC4FF]">
+                {en ? 'For doctors' : 'Para médicos'}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link href="/faq" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#004AAC] transition hover:gap-2.5 dark:text-[#5EC4FF]">
+                {en ? 'Frequently asked questions' : 'Preguntas frecuentes'}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <PublicFooter />
+    </div>
   );
 }
 
@@ -151,14 +183,14 @@ function Field({
 }) {
   return (
     <label>
-      <span className="mb-1 block text-sm font-semibold text-slate-700">{label}</span>
+      <span className={labelClass}>{label}</span>
       <input
         type={type}
         name={name}
         placeholder={placeholder}
         required={required}
         onChange={mask ? (event) => { event.currentTarget.value = mask(event.currentTarget.value); } : undefined}
-        className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+        className={inputClass}
       />
     </label>
   );
@@ -166,10 +198,15 @@ function Field({
 
 function ContactCard({ icon: Icon, title, text, href }: { icon: any; title: string; text: string; href: string }) {
   return (
-    <a href={href} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-sky-200 hover:bg-sky-50">
-      <Icon className="mb-4 h-7 w-7 text-sky-600" />
-      <h2 className="font-black">{title}</h2>
-      <p className="mt-2 text-sm text-slate-600">{text}</p>
+    <a
+      href={href}
+      className="rounded-[18px] border border-[#DBE7F4] bg-white p-5 transition hover:border-[#004AAC] dark:border-[#16385A] dark:bg-[#0A2138] dark:hover:border-[#5EC4FF]"
+    >
+      <span className="mb-4 grid h-10 w-10 place-items-center rounded-[12px] bg-[#E8F2FF] text-[#004AAC] dark:bg-[#0D2C47] dark:text-[#5EC4FF]">
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <h2 className="font-bold text-[#0A2138] dark:text-white">{title}</h2>
+      <p className="mt-1.5 break-words text-[14px] text-[#5B6F86] dark:text-[#A4B8CD]">{text}</p>
     </a>
   );
 }

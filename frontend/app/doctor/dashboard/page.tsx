@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { useToast } from '@/components/Toast';
 import { appointmentAPI, doctorAPI, notificationAPI, secretaryAPI, signOut } from '@/utils/api';
 import { useI18n } from '@/i18n';
 import { formatDate, getUserGreeting } from '@/utils/helpers';
@@ -148,6 +149,7 @@ export default function DoctorDashboardPage() {
   const { locale } = useI18n();
   const en = locale === 'en';
   const router = useRouter();
+  const { showToast } = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [doctorProfile, setDoctorProfile] = useState<any>(null);
@@ -395,10 +397,13 @@ export default function DoctorDashboardPage() {
     setError('');
     try {
       await appointmentAPI.update(appointmentId, { status });
+      showToast(appointmentStatusMessage(status, en), 'success');
       await loadAppointments();
     } catch (err) {
       console.error('Error updating appointment:', err);
-      setError(en ? 'The appointment status could not be updated.' : 'No se pudo actualizar el estado de la cita.');
+      const message = en ? 'The appointment status could not be updated.' : 'No se pudo actualizar el estado de la cita.';
+      setError(message);
+      showToast(message, 'error');
     }
   };
 
@@ -411,10 +416,18 @@ export default function DoctorDashboardPage() {
     setError('');
     try {
       await appointmentAPI.update(appointment.id, { appointmentDate, appointmentTime });
+      showToast(
+        en
+          ? `Appointment rescheduled for ${appointmentDate} at ${appointmentTime}.`
+          : `Cita reagendada para el ${appointmentDate} a las ${appointmentTime}.`,
+        'success'
+      );
       await loadAppointments();
     } catch (err) {
       console.error('Error rescheduling appointment:', err);
-      setError(en ? 'The appointment could not be rescheduled.' : 'No se pudo reagendar la cita.');
+      const message = en ? 'The appointment could not be rescheduled.' : 'No se pudo reagendar la cita.';
+      setError(message);
+      showToast(message, 'error');
     }
   };
 
@@ -1128,6 +1141,18 @@ function AppointmentRow({
       </div>
     </div>
   );
+}
+
+function appointmentStatusMessage(status: string, en: boolean) {
+  const messages: Record<string, { es: string; en: string }> = {
+    scheduled: { es: 'Cita marcada como programada.', en: 'Appointment marked as scheduled.' },
+    confirmed: { es: 'Cita confirmada.', en: 'Appointment confirmed.' },
+    waiting: { es: 'Paciente marcado en espera.', en: 'Patient marked as waiting.' },
+    completed: { es: 'Cita marcada como completada.', en: 'Appointment marked as completed.' },
+    cancelled: { es: 'Cita cancelada.', en: 'Appointment cancelled.' },
+    'no-show': { es: 'Cita marcada como no asistida.', en: 'Appointment marked as no-show.' },
+  };
+  return messages[status]?.[en ? 'en' : 'es'] || (en ? 'Appointment updated.' : 'Cita actualizada correctamente.');
 }
 
 function DashboardPanel({ title, subtitle, icon: Icon, children }: { title: string; subtitle: string; icon: any; children: any }) {

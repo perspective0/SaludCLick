@@ -21,7 +21,7 @@ function getStoredTheme(): Theme | null {
   }
 }
 
-export default function ThemeToggle() {
+export default function ThemeToggle({ inline = false }: { inline?: boolean }) {
   const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
@@ -57,7 +57,11 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      className="notranslate fixed bottom-20 right-4 z-[60] inline-flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+      className={
+        inline
+          ? 'notranslate inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DBE7F4] bg-white text-[#5B6F86] transition hover:border-[#004AAC] hover:text-[#004AAC] dark:border-[#16385A] dark:bg-[#0A2138] dark:text-[#A4B8CD] dark:hover:border-[#5EC4FF] dark:hover:text-[#5EC4FF]'
+          : 'notranslate fixed bottom-20 right-4 z-[60] inline-flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
+      }
       aria-label={isDark ? 'Activar modo claro' : 'Activar modo oscuro'}
       title={isDark ? 'Modo claro' : 'Modo oscuro'}
       translate="no"

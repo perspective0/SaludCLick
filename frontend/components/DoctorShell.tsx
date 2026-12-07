@@ -55,6 +55,7 @@ const pendingDoctorNavItems = navItems.filter((item) => item.href === '/doctor/p
 export default function DoctorShell({ title, subtitle, children, actions, backHref, backLabel = 'Volver', hideBack = false }: DoctorShellProps) {
   const { locale } = useI18n();
   const en = locale === 'en';
+  const resolvedBackLabel = en && backLabel === 'Volver' ? 'Back' : backLabel;
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -138,6 +139,7 @@ export default function DoctorShell({ title, subtitle, children, actions, backHr
                       'Preguntas y recomendaciones': en ? 'Feedback and suggestions' : item.label,
                       'Equipo de apoyo': en ? 'Support team' : item.label,
                       'Perfil profesional': en ? 'Professional profile' : item.label,
+                      Turnos: en ? 'Queue' : item.label,
                       Medico: en ? 'Doctor' : item.label,
                     } as Record<string, string>)[item.label] || item.label}
                   </Link>
@@ -196,7 +198,7 @@ export default function DoctorShell({ title, subtitle, children, actions, backHr
                     className="hidden h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:inline-flex"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    {backLabel}
+                    {resolvedBackLabel}
                   </Link>
                 )}
                 <div className="min-w-0">
@@ -218,7 +220,7 @@ export default function DoctorShell({ title, subtitle, children, actions, backHr
                 className="mb-4 inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 sm:hidden"
               >
                 <ArrowLeft className="h-4 w-4" />
-                {backLabel}
+                {resolvedBackLabel}
               </Link>
             )}
             {children}

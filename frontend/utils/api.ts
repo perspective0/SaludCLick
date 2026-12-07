@@ -88,7 +88,10 @@ export async function apiRequest(
       await new Promise((resolve) => setTimeout(resolve, 250));
       return apiRequest(endpoint, { ...options, retries: retries - 1 });
     }
-    console.error('API request failed:', error);
+    // Sin sesión, `GET /auth/me` responde 401 a propósito: no es un error real.
+    if (!(endpoint.startsWith('/auth/me') && status === 401)) {
+      console.error('API request failed:', error);
+    }
     throw error;
   }
 }

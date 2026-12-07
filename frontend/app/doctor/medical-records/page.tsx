@@ -17,6 +17,7 @@ import {
 } from '@/components/doctor/clinical';
 import { appointmentAPI, clinicalAPI, doctorAPI, medicalAPI } from '@/utils/api';
 import { formatDate } from '@/utils/helpers';
+import { useI18n } from '@/i18n';
 import {
   AlertCircle,
   CalendarClock,
@@ -52,6 +53,8 @@ const emptyClinicalForm: ClinicalForm = {
 const draftKey = (patientId: string) => `medicalRecordDraft:${patientId}`;
 
 export default function DoctorMedicalRecordsPage() {
+  const { locale } = useI18n();
+  const en = locale === 'en';
   const [patients, setPatients] = useState<any[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [records, setRecords] = useState<any[]>([]);
@@ -326,17 +329,17 @@ export default function DoctorMedicalRecordsPage() {
   return (
     <ProtectedRoute requiredRole="doctor">
       <DoctorShell
-        title="Registros medicos"
-        subtitle="Consulta clinica estructurada, historial y seguimiento"
+        title={en ? 'Medical records' : 'Registros medicos'}
+        subtitle={en ? 'Structured clinical consultation, history and follow-up' : 'Consulta clinica estructurada, historial y seguimiento'}
         actions={
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => saveDraft(true)} disabled={!selectedPatientId} className="h-10 px-3 rounded-xl border border-gray-200 text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 inline-flex items-center gap-2" title="Guardar borrador en este dispositivo">
+            <button onClick={() => saveDraft(true)} disabled={!selectedPatientId} className="h-10 px-3 rounded-xl border border-gray-200 text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 inline-flex items-center gap-2" title={en ? 'Save draft on this device' : 'Guardar borrador en este dispositivo'}>
               <Save className="w-4 h-4" />
-              Borrador
+              {en ? 'Draft' : 'Borrador'}
             </button>
             <button onClick={() => saveRecord()} disabled={!selectedPatientId || saving} className="h-10 px-3 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 inline-flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
-              {saving ? 'Guardando...' : 'Finalizar'}
+              {saving ? (en ? 'Saving...' : 'Guardando...') : (en ? 'Finish' : 'Finalizar')}
             </button>
           </div>
         }
@@ -363,14 +366,18 @@ export default function DoctorMedicalRecordsPage() {
                 </select>
               </label>
 
-              <PatientHeader patient={selectedPatient} lastRecord={lastRecord} nextAppointment={nextAppointment} allergies={clinicalForm.allergies} />
+              <PatientHeader patient={selectedPatient} lastRecord={lastRecord} nextAppointment={nextAppointment} allergies={clinicalForm.allergies} en={en} />
             </div>
           </section>
 
           {loading ? (
             <RecordSkeleton />
           ) : !selectedPatient ? (
-            <EmptyState icon={UserRound} title="Selecciona un paciente" text="Elige un paciente para ver su historia clinica y crear una nueva consulta." />
+            <EmptyState
+              icon={UserRound}
+              title={en ? 'Select a patient' : 'Selecciona un paciente'}
+              text={en ? 'Choose a patient to view their clinical history and create a new consultation.' : 'Elige un paciente para ver su historia clinica y crear una nueva consulta.'}
+            />
           ) : (
             <form onSubmit={saveRecord} className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
               <main className="space-y-5 min-w-0">
@@ -462,11 +469,11 @@ function getDraftFallbackMessage(error: any) {
   return 'No se pudo sincronizar con el servidor: borrador guardado localmente.';
 }
 
-function PatientHeader({ patient, lastRecord, nextAppointment, allergies }: { patient: any; lastRecord?: any; nextAppointment?: any; allergies: string }) {
+function PatientHeader({ patient, lastRecord, nextAppointment, allergies, en }: { patient: any; lastRecord?: any; nextAppointment?: any; allergies: string; en: boolean }) {
   if (!patient) {
     return (
       <div className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">
-        Selecciona un paciente para cargar el resumen clinico.
+        {en ? 'Select a patient to load the clinical summary.' : 'Selecciona un paciente para cargar el resumen clinico.'}
       </div>
     );
   }

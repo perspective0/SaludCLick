@@ -7,7 +7,7 @@ import { formatDoctorName } from '@/utils/names';
 export const revalidate = 300;
 
 type DoctorPageProps = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
 function getDoctorName(doctor: any) {
@@ -15,13 +15,14 @@ function getDoctorName(doctor: any) {
 }
 
 export async function generateMetadata({ params }: DoctorPageProps): Promise<Metadata> {
-  const doctor = await getDoctorForSeo(params.id);
+  const { id } = await params;
+  const doctor = await getDoctorForSeo(id);
 
   if (!doctor) {
     return createPageMetadata({
       title: 'Perfil médico',
       description: 'Consulta el perfil profesional, las especialidades y las opciones de cita del médico en SaludClick.',
-      path: `/doctors/${params.id}`,
+      path: `/doctors/${id}`,
     });
   }
 
@@ -35,12 +36,13 @@ export async function generateMetadata({ params }: DoctorPageProps): Promise<Met
   return createPageMetadata({
     title: `${name} - ${specialty}`,
     description: `Consulta el perfil de ${name}, especialista en ${specialty} en ${center}, y agenda una cita en SaludClick.`,
-    path: `/doctors/${params.id}`,
+    path: `/doctors/${id}`,
   });
 }
 
 export default async function DoctorDetailsPage({ params }: DoctorPageProps) {
-  const doctor = await getDoctorForSeo(params.id);
+  const { id } = await params;
+  const doctor = await getDoctorForSeo(id);
   const reviews = doctor?.reviews || [];
   const name = doctor ? getDoctorName(doctor) : '';
   const centers = doctor?.health_centers || doctor?.healthCenters || [];
@@ -50,9 +52,9 @@ export default async function DoctorDetailsPage({ params }: DoctorPageProps) {
     ? {
         '@context': 'https://schema.org',
         '@type': 'Physician',
-        '@id': `${absoluteUrl(`/doctors/${params.id}`)}#physician`,
+        '@id': `${absoluteUrl(`/doctors/${id}`)}#physician`,
         name,
-        url: absoluteUrl(`/doctors/${params.id}`),
+        url: absoluteUrl(`/doctors/${id}`),
         image: doctor.avatar || undefined,
         description: doctor.bio || undefined,
         medicalSpecialty: doctor.specialties || undefined,
@@ -85,7 +87,7 @@ export default async function DoctorDetailsPage({ params }: DoctorPageProps) {
         />
       )}
       <DoctorProfileClient
-        doctorId={params.id}
+        doctorId={id}
         initialDoctor={doctor}
         initialReviews={reviews}
       />

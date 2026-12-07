@@ -4,9 +4,8 @@ export type DominicanLocation = {
   province: string;
 };
 
-// Catálogo local de las 32 demarcaciones y sus 158 municipios.
+// Catálogo local de las demarcaciones y municipios.
 const municipalitiesByProvince: Record<string, string[]> = {
-  'Distrito Nacional': ['Santo Domingo de Guzmán'],
   Azua: ['Azua de Compostela', 'Estebanía', 'Guayabal', 'Las Charcas', 'Las Yayas de Viajama', 'Padre Las Casas', 'Peralta', 'Pueblo Viejo', 'Sabana Yegua', 'Tábara Arriba'],
   'Baoruco (Bahoruco)': ['Neiba', 'Galván', 'Los Ríos', 'Tamayo', 'Villa Jaragua'],
   Barahona: ['Barahona', 'Cabral', 'El Peñón', 'Enriquillo', 'Fundación', 'Jaquimeyes', 'La Ciénaga', 'Las Salinas', 'Paraíso', 'Polo', 'Vicente Noble'],
@@ -36,7 +35,6 @@ const municipalitiesByProvince: Record<string, string[]> = {
   'Sánchez Ramírez': ['Cotuí', 'Cevicos', 'Fantino', 'La Mata'],
   Santiago: ['Santiago de los Caballeros', 'Baitoa', 'Bisonó (Navarrete)', 'Jánico', 'Licey al Medio', 'Puñal', 'Sabana Iglesia', 'San José de las Matas', 'Tamboril', 'Villa González'],
   'Santiago Rodríguez': ['San Ignacio de Sabaneta', 'Los Almácigos', 'Monción'],
-  'Santo Domingo': ['Santo Domingo Este', 'Santo Domingo Norte', 'Santo Domingo Oeste', 'Boca Chica', 'Los Alcarrizos', 'Pedro Brand', 'San Antonio de Guerra'],
   Valverde: ['Mao', 'Esperanza', 'Laguna Salada'],
 };
 
@@ -59,20 +57,6 @@ const sectorLocations: DominicanLocation[] = [
   { sector: 'Gurabo', municipality: 'Santiago de los Caballeros', province: 'Santiago' },
   { sector: 'Los Pepines', municipality: 'Santiago de los Caballeros', province: 'Santiago' },
   { sector: 'Ensanche Libertad', municipality: 'Santiago de los Caballeros', province: 'Santiago' },
-  { sector: 'Naco', municipality: 'Santo Domingo de Guzmán', province: 'Distrito Nacional' },
-  { sector: 'Piantini', municipality: 'Santo Domingo de Guzmán', province: 'Distrito Nacional' },
-  { sector: 'Gazcue', municipality: 'Santo Domingo de Guzmán', province: 'Distrito Nacional' },
-  { sector: 'Villa Juana', municipality: 'Santo Domingo de Guzmán', province: 'Distrito Nacional' },
-  { sector: 'Villa Consuelo', municipality: 'Santo Domingo de Guzmán', province: 'Distrito Nacional' },
-  { sector: 'Los Prados', municipality: 'Santo Domingo de Guzmán', province: 'Distrito Nacional' },
-  { sector: 'Los Mina', municipality: 'Santo Domingo Este', province: 'Santo Domingo' },
-  { sector: 'Ensanche Ozama', municipality: 'Santo Domingo Este', province: 'Santo Domingo' },
-  { sector: 'Alma Rosa', municipality: 'Santo Domingo Este', province: 'Santo Domingo' },
-  { sector: 'Invivienda', municipality: 'Santo Domingo Este', province: 'Santo Domingo' },
-  { sector: 'Villa Mella', municipality: 'Santo Domingo Norte', province: 'Santo Domingo' },
-  { sector: 'Sabana Perdida', municipality: 'Santo Domingo Norte', province: 'Santo Domingo' },
-  { sector: 'Herrera', municipality: 'Santo Domingo Oeste', province: 'Santo Domingo' },
-  { sector: 'Las Caobas', municipality: 'Santo Domingo Oeste', province: 'Santo Domingo' },
   { sector: 'Villa Lora', municipality: 'Concepción de La Vega', province: 'La Vega' },
   { sector: 'Villa Rosa', municipality: 'Concepción de La Vega', province: 'La Vega' },
   { sector: 'El Nápoles', municipality: 'Concepción de La Vega', province: 'La Vega' },

@@ -8,15 +8,15 @@ export type Locale = 'es' | 'en';
 const STORAGE_KEY = 'saludclick_locale';
 
 const messages = {
-  es: { language: 'Cambiar idioma', spanish: 'Cambiar a español', english: 'Cambiar a inglés', doctors: 'Médicos', healthCenters: 'Centros de Salud', about: 'Acerca de', login: 'Iniciar sesión', register: 'Registrarse', home: 'Inicio', contact: 'Contacto', faq: 'Preguntas frecuentes', searchDoctors: 'Buscar médicos', bookAppointment: 'Agendar cita', closeNotice: 'Cerrar aviso', installTitle: 'Lleva SaludClick contigo', installIos: 'Puedes guardarlo en tu iPhone. Toca Compartir y luego elige “Añadir a pantalla de inicio”.', installDevice: 'Guárdalo en tu dispositivo y abre SaludClick como cualquier otra aplicación.', installButton: 'Instalar SaludClick' },
-  en: { language: 'Change language', spanish: 'Switch to Spanish', english: 'Switch to English', doctors: 'Doctors', healthCenters: 'Health centers', about: 'About us', login: 'Sign in', register: 'Create account', home: 'Home', contact: 'Contact', faq: 'Frequently asked questions', searchDoctors: 'Find doctors', bookAppointment: 'Book appointment', closeNotice: 'Close notice', installTitle: 'Take SaludClick with you', installIos: 'Save it to your iPhone. Tap Share, then choose “Add to Home Screen”.', installDevice: 'Save it to your device and open SaludClick like any other app.', installButton: 'Install SaludClick' },
+  es: { language: 'Cambiar idioma', spanish: 'Cambiar a español', english: 'Cambiar a inglés', login: 'Iniciar sesión', register: 'Registrarse', home: 'Inicio', searchDoctors: 'Buscar médicos', howItWorks: 'Cómo funciona', forDoctors: 'Para médicos', helpCenter: 'Ayuda', bookAppointment: 'Agendar cita', closeNotice: 'Cerrar aviso', installTitle: 'Lleva SaludClick contigo', installIos: 'Puedes guardarlo en tu iPhone. Toca Compartir y luego elige “Añadir a pantalla de inicio”.', installDevice: 'Guárdalo en tu dispositivo y abre SaludClick como cualquier otra aplicación.', installButton: 'Instalar SaludClick', or: 'o' },
+  en: { language: 'Change language', spanish: 'Switch to Spanish', english: 'Switch to English', login: 'Sign in', register: 'Create account', home: 'Home', searchDoctors: 'Find doctors', howItWorks: 'How it works', forDoctors: 'For doctors', helpCenter: 'Help', bookAppointment: 'Book appointment', closeNotice: 'Close notice', installTitle: 'Take SaludClick with you', installIos: 'Save it to your iPhone. Tap Share, then choose “Add to Home Screen”.', installDevice: 'Save it to your device and open SaludClick like any other app.', installButton: 'Install SaludClick', or: 'or' },
 } as const;
 
 // Textos compartidos que todavía están escritos directamente en pantallas antiguas.
 // Se mantienen aquí durante la migración progresiva de cada pantalla a `t(...)`.
 const phrasePairs: Record<string, string> = {
   'Médicos': 'Doctors', 'Centros de Salud': 'Health centers', 'Acerca de': 'About us',
-  'Iniciar sesión': 'Sign in', 'Iniciar Sesión': 'Sign in', 'Registrarse': 'Create account',
+  'Iniciar sesión': 'Sign in', 'Registrarse': 'Create account',
   'Contacto': 'Contact', 'Preguntas frecuentes': 'Frequently asked questions',
   'Buscar médicos': 'Find doctors', 'Agendar cita': 'Book appointment', 'Cerrar sesión': 'Sign out',
   'Cerrar Sesión': 'Sign out', 'Guardar': 'Save', 'Cancelar': 'Cancel', 'Editar': 'Edit',
@@ -32,82 +32,70 @@ const phrasePairs: Record<string, string> = {
   'Mi perfil': 'My profile', 'Historial médico': 'Medical records', 'Recetas': 'Prescriptions',
   'Privacidad': 'Privacy', 'Términos de uso': 'Terms of use', 'Siguiente': 'Next', 'Anterior': 'Previous',
   'En línea': 'Online', 'Presencial': 'In person', 'Virtual': 'Virtual',
-  'Información protegida': 'Protected information', 'Atención conectada': 'Connected care',
-  'Agenda sin fricción': 'Frictionless scheduling', 'Encuentra un médico': 'Find a doctor',
+
+  'Encuentra un médico': 'Find a doctor',
   'Horarios disponibles': 'Available times', 'Presencial o video': 'In person or video',
   'Especialidades': 'Specialties', 'Registro': 'Registration', 'Gratis': 'Free',
   'Paso': 'Step', 'Sobre nosotros': 'About us', 'Desarrollador': 'Developer',
   'Salud digital simple, segura y conectada': 'Simple, secure and connected digital health',
-  'Tu salud, tu agenda y tus médicos en un solo lugar': 'Your health, your schedule and your doctors in one place',
-  'Verificados': 'Verified', 'perfiles médicos': 'medical profiles', 'Simple': 'Simple',
+
+  'Verificados': 'Verified', 'Simple': 'Simple',
   'agenda digital': 'digital scheduling', 'Flexible': 'Flexible', 'presencial o virtual': 'in person or virtual',
   'Informacion protegida': 'Protected information', 'Atencion conectada': 'Connected care',
-  'Encuentra disponibilidad, confirma tu hora y recibe recordatorios automáticos desde una sola experiencia.': 'Find availability, confirm your time and receive automatic reminders in one seamless experience.',
+
   'Historial, recetas y atenciones quedan ordenadas con acceso seguro para pacientes y profesionales.': 'Records, prescriptions and visits stay organized with secure access for patients and professionals.',
   'Flujos preparados para consulta presencial, teleconsulta y seguimiento posterior a cada cita.': 'Workflows ready for in-person care, telehealth and follow-up after every appointment.',
-  'SaludClick une pacientes, doctores y centros de salud con reservas rápidas, historial digital y una experiencia clara desde la primera búsqueda.': 'SaludClick connects patients, doctors and health centers with fast bookings, digital records and a clear experience from the very first search.',
-  'Agendar ahora': 'Book now', 'Ver médicos': 'View doctors', 'Busca atención': 'Find care',
+
+  'Agendar ahora': 'Book now',
   'Experiencia completa': 'Complete experience',
-  'Más que agendar: todo el recorrido médico se siente ordenado': 'More than scheduling: your entire healthcare journey feels organized',
-  'Busca por especialidad o centro médico': 'Search by specialty or health center',
+
   'Elige el horario que mejor calza contigo': 'Choose the time that works best for you',
   'Recibe confirmacion, recordatorio e historial': 'Receive confirmations, reminders and records',
   'Medicos destacados': 'Featured doctors', 'Elige con confianza y agenda en segundos': 'Choose with confidence and book in seconds',
   'Tarjetas claras, disponibilidad visible y acciones directas para que el paciente avance sin perderse.': 'Clear profiles, visible availability and direct actions so patients can move forward with confidence.',
-  'Explorar especialistas': 'Explore specialists', 'Selecciona médicos destacados desde el panel de administrador.': 'Select featured doctors from the administrator panel.',
+  'Explorar especialistas': 'Explore specialists',
   'Respuestas claras antes de dar el siguiente paso': 'Clear answers before taking the next step',
-  'Lo esencial sobre búsqueda, citas, teleconsulta, historial y privacidad en SaludClick.': 'Everything you need to know about search, appointments, telehealth, records and privacy at SaludClick.',
+
   'Empieza hoy a cuidar tu salud con menos vueltas': 'Start taking care of your health today, with less hassle',
   'Crea tu cuenta, encuentra un especialista y deja que SaludClick mantenga el resto ordenado.': 'Create your account, find a specialist and let SaludClick keep the rest organized.',
   'Crear cuenta gratis': 'Create a free account', 'Tu siguiente paso': 'Your next step',
-  'Tu salud merece una agenda que sí te siga el ritmo.': 'Your health deserves a schedule that keeps up with you.',
-  'Encuentra atención, elige tu horario y mantén todo tu recorrido médico organizado.': 'Find care, choose your time and keep your entire healthcare journey organized.',
-  'Encontrar un médico': 'Find a doctor', 'La forma más clara de encontrar atención médica, organizar tus citas y mantener tu salud en movimiento.': 'The clearest way to find care, organize appointments and keep your health moving.',
+
   'Perfiles verificados': 'Verified profiles', 'Agenda simple': 'Simple scheduling', 'Para pacientes': 'For patients',
-  'Unirme como médico': 'Join as a doctor', 'Acceso profesional': 'Professional access', 'Conoce SaludClick': 'Learn about SaludClick',
+  'Acceso profesional': 'Professional access', 'Conoce SaludClick': 'Learn about SaludClick',
   'Alianzas y soporte': 'Partnerships and support', 'Estamos para ayudarte': 'We are here to help',
-  '¿Tienes una pregunta sobre tu cuenta o una cita?': 'Have a question about your account or an appointment?',
+
   'Bienvenido de vuelta': 'Welcome back', 'Accede a tu cuenta para gestionar tus citas médicas, consultar tu historial y conectarte con profesionales de la salud.': 'Sign in to manage your appointments, view your records and connect with healthcare professionals.',
-  'Acceso seguro a tu historial médico': 'Secure access to your medical records', 'Gestiona tus citas en un solo lugar': 'Manage your appointments in one place',
-  'Conecta con +500 profesionales verificados': 'Connect with 500+ verified professionals', 'Protegido con encriptación AES-256 y SSL/TLS': 'Protected with AES-256 and SSL/TLS encryption',
+  'Gestiona tus citas en un solo lugar': 'Manage your appointments in one place',
+  'Conecta con +500 profesionales verificados': 'Connect with 500+ verified professionals',
   'Ingresa tus credenciales para acceder': 'Enter your credentials to continue', 'Correo Electrónico': 'Email address', 'Contraseña': 'Password',
-  'Recuérdame': 'Remember me', '¿Olvidaste tu contraseña?': 'Forgot your password?', 'Iniciando sesión...': 'Signing in...',
-  '¿No tienes cuenta?': 'Don’t have an account?', 'Regístrate aquí': 'Sign up here', '¿Eres nuevo? Regístrate como:': 'New here? Sign up as:',
+  'Recuérdame': 'Remember me', '¿Olvidaste tu contraseña?': 'Forgot your password?',
+  '¿No tienes cuenta?': 'Don’t have an account?',
   'Conexión segura mediante SSL/TLS': 'Secure connection through SSL/TLS',
-  'Crear Cuenta': 'Create account', 'Registro de Médico': 'Doctor registration', 'Completa tus datos para unirte a nuestra red': 'Complete your details to join our network',
+  'Crear Cuenta': 'Create account', 'Completa tus datos para unirte a nuestra red': 'Complete your details to join our network',
   'Regístrate para comenzar a agendar citas': 'Sign up to start booking appointments', 'Nombre': 'First name', 'Apellido': 'Last name',
   'Correo electronico': 'Email address', 'Teléfono': 'Phone', 'Cédula': 'National ID', 'Especialidad': 'Specialty',
   'Selecciona tu especialidad': 'Select your specialty', 'Número de exequatur': 'Professional license number', 'Centro o clínica': 'Health center or clinic',
   'Selecciona un centro': 'Select a center', 'Otro...': 'Other...', 'Nombre del centro o clínica': 'Health center or clinic name',
-  'Mínimo 8 caracteres': 'At least 8 characters', 'Confirmar Contraseña': 'Confirm password',
+  'Mínimo 8 caracteres': 'At least 8 characters',
   'Repite tu contraseña': 'Repeat your password', 'Acepto los': 'I accept the', 'términos y condiciones': 'terms and conditions',
   'y la': 'and the', 'política de privacidad': 'privacy policy', 'Creando cuenta...': 'Creating account...', 'Solicitar Acceso': 'Request access',
-  '¿Ya tienes cuenta?': 'Already have an account?', 'Protegido por encriptación SSL 256-bit': 'Protected by 256-bit SSL encryption',
+  '¿Ya tienes cuenta?': 'Already have an account?',
   'Conecta con pacientes, gestiona tus citas y haz crecer tu práctica médica con nuestra plataforma.': 'Connect with patients, manage your appointments and grow your medical practice with our platform.',
   'Agenda citas médicas, gestiona tu historial y conecta con los mejores profesionales de la salud.': 'Book medical appointments, manage your records and connect with leading healthcare professionals.',
-  'Acceso a +500 médicos verificados': 'Access to 500+ verified doctors', 'Agendamiento en segundos': 'Book in seconds',
+  'Agendamiento en segundos': 'Book in seconds',
   'Historial médico digital seguro': 'Secure digital medical records', 'Gestión inteligente de citas': 'Smart appointment management',
   'Portal profesional personalizado': 'Personalized professional portal', 'Conecta con nuevos pacientes': 'Connect with new patients',
-  'Tus datos están protegidos con encriptación de grado médico': 'Your data is protected with medical-grade encryption',
+
   'Tu nombre': 'Your name', 'Motivo del mensaje': 'Message subject',
-  'Únete como Profesional de la Salud': 'Join as a healthcare professional', 'Comienza tu Viaje de Salud': 'Start your healthcare journey',
+  'Comienza tu Viaje de Salud': 'Start your healthcare journey',
   'Se validará junto a tu nombre completo usando la fuente oficial del SNS cuando esté disponible.': 'It will be verified together with your full name using the official SNS source when available.',
-  'Si eliges Otro..., al completar tu perfil podrás seleccionar un centro existente o solicitar/crear uno nuevo.': 'If you choose Other..., you can select an existing center or request/create a new one when completing your profile.',
+
   'Debes aceptar los términos y condiciones': 'You must accept the terms and conditions', 'Las contraseñas no coinciden': 'Passwords do not match',
   'La contraseña debe tener al menos 8 caracteres': 'The password must be at least 8 characters', 'Debes seleccionar tu especialidad': 'You must select your specialty',
-  'Debes indicar tu número de exequatur para validar tu información médica': 'You must provide your professional license number to verify your medical information',
+
   'Selecciona un centro existente o marca "Otro..." si no aparece': 'Select an existing center or choose "Other..." if it is not listed',
   'Saltar al contenido': 'Skip to content',
-  '¿Necesito registrarme para buscar médicos?': 'Do I need to sign up to search for doctors?',
-  'Puedes explorar médicos y especialidades desde la pantalla principal. Para agendar, confirmar citas y ver tu historial, necesitas crear una cuenta de paciente.': 'You can explore doctors and specialties from the home page. To book, confirm appointments and view your records, you need a patient account.',
-  '¿SaludClick ofrece consultas médicas directamente?': 'Does SaludClick provide medical consultations directly?',
-  'SaludClick conecta pacientes con profesionales y centros de salud. La atención, el diagnóstico y el tratamiento siempre dependen del médico que selecciones.': 'SaludClick connects patients with healthcare professionals and health centers. Care, diagnosis and treatment always depend on the doctor you choose.',
-  '¿Puedo agendar citas presenciales y teleconsultas?': 'Can I book in-person appointments and telehealth visits?',
-  'Sí. La disponibilidad depende de cada médico o centro, y en la cita podrás ver si la atención es presencial, virtual o ambas modalidades.': 'Yes. Availability depends on each doctor or center, and the appointment will show whether care is in person, virtual or both.',
-  '¿Dónde veo mis recetas e historial?': 'Where can I see my prescriptions and records?',
-  'Al iniciar sesión como paciente tendrás acceso a tus citas, recetas, perfil e información médica organizada desde tu panel.': 'When you sign in as a patient, you can access your appointments, prescriptions, profile and organized medical information from your dashboard.',
-  '¿Mis datos personales y de seguro son visibles para todos?': 'Can everyone see my personal and insurance information?',
-  'No. Esa información se muestra solo al médico y al personal autorizado relacionado con tu cita, para facilitar la atención y la gestión administrativa.': 'No. This information is shown only to the doctor and authorized staff involved in your appointment, to support care and administration.',
+
   // Dashboards and authenticated areas
   'Panel Admin': 'Admin panel', 'Panel medico': 'Doctor panel', 'Portal medico': 'Doctor portal', 'Portal Médico': 'Doctor portal',
   'Portal del paciente': 'Patient portal', 'Tu salud': 'Your health', 'Inicio': 'Home', 'Citas': 'Appointments',
@@ -116,9 +104,8 @@ const phrasePairs: Record<string, string> = {
   'Analiticas y estudios': 'Labs and studies', 'Preguntas y recomendaciones': 'Feedback and suggestions', 'Perfil profesional': 'Professional profile',
   'Solicitudes Médicos': 'Doctor requests', 'Pagos Médicos': 'Doctor payments',
   'Mi salud': 'My health', 'Citas, recetas y datos importantes en un solo lugar': 'Appointments, prescriptions and important information in one place',
-  'Bienvenido a SaludClick': 'Welcome to SaludClick', 'Tu próxima atención está lista': 'Your next visit is ready',
-  'Tu portal de salud está al día': 'Your health portal is up to date',
-  'Revisa tus próximas citas, consulta recetas y mantén tus datos actualizados para recibir una mejor atención.': 'Review your upcoming appointments, check prescriptions and keep your information updated for better care.',
+  'Bienvenido a SaludClick': 'Welcome to SaludClick',
+
   'Ver mis citas': 'View my appointments', 'Citas activas': 'Active appointments', 'Perfil completo': 'Profile complete', 'Atenciones': 'Visits',
   'Acciones rápidas': 'Quick actions', 'Buscar médico': 'Find a doctor', 'Especialidad, centro o nombre': 'Specialty, center or name',
   'Mis citas': 'My appointments', 'Confirmar o revisar agenda': 'Confirm or review schedule', 'Ver e imprimir indicaciones': 'View and print instructions',
@@ -156,12 +143,12 @@ const phrasePairs: Record<string, string> = {
   'Este medico no consulta ese dia en el centro seleccionado. Dias disponibles:': 'This doctor does not see patients on that day at the selected center. Available days:',
   'Domingo': 'Sunday', 'Lunes': 'Monday', 'Miercoles': 'Wednesday', 'Jueves': 'Thursday', 'Viernes': 'Friday', 'Sabado': 'Saturday',
   'Sin horarios configurados': 'No schedules configured', '30 minutos': '30 minutes', 'Medicina General': 'General Medicine',
-  'Citas médicas próximas': 'Upcoming appointments', 'Citas médicas completadas': 'Completed appointments', 'Citas médicas realizadas': 'Completed appointments',
-  'Citas médicas totales': 'Total appointments', 'Total de citas médicas': 'Total appointments', 'Tus citas médicas': 'Your appointments',
+  'Citas médicas realizadas': 'Completed appointments',
+  'Citas médicas totales': 'Total appointments', 'Total de citas médicas': 'Total appointments',
   'Próxima cita': 'Next appointment', 'Proxima atencion': 'Next visit', 'Sin citas próximas': 'No upcoming appointments',
   'Cargando citas...': 'Loading appointments...', 'No tienes citas agendadas': 'You have no scheduled appointments', 'No hay citas para esta vista': 'No appointments for this view',
   'No se encontraron citas': 'No appointments found', 'Nueva cita': 'New appointment', 'Agendar Nueva Cita': 'Book a new appointment',
-  'Buscar Médicos': 'Find doctors', 'Médicos disponibles': 'Available doctors', 'No se encontraron médicos': 'No doctors found',
+  'Médicos disponibles': 'Available doctors', 'No se encontraron médicos': 'No doctors found',
   'Administra laboratorios clínicos y sus servicios disponibles.': 'Manage clinical laboratories and their available services.',
   'Agrega estudios para verlos aqui.': 'Add studies to see them here.', 'No hay laboratorios': 'No laboratories found',
   'No hay pacientes para mostrar': 'No patients to display', 'No se encontraron usuarios': 'No users found', 'No se encontraron pagos': 'No payments found',
@@ -276,7 +263,7 @@ const phrasePairs: Record<string, string> = {
   'Motivo / indicaciones': 'Reason / instructions', 'Condicion de salud, aptitud, reposo...': 'Health condition, fitness, leave...',
   'Asistencia a consulta, evaluacion...': 'Visit attendance, evaluation...', 'Cardiologia, endocrinologia...': 'Cardiology, endocrinology...',
   '3 dias, 5 dias...': '3 days, 5 days...', 'Textos frecuentes': 'Frequent text', 'Sin documentos para este paciente.': 'No documents for this patient.',
-  'Certificados médicos': 'Medical certificates', 'Referimientos': 'Referrals',
+  'Referimientos': 'Referrals',
   'Incapacidad medica': 'Medical leave', 'Referimiento medico': 'Medical referral',
   'Codigo CIE-10': 'ICD-10 code', 'Contenido del documento': 'Document content',
   'Titulo': 'Title', 'Sello digital': 'Digital seal', 'Guardar documento': 'Save document',
@@ -301,7 +288,7 @@ const phrasePairs: Record<string, string> = {
   'No se pudo asociar la secretaria.': 'Could not link the assistant.', 'No se pudo crear o asociar la secretaria.': 'Could not create or link the assistant.',
   'Cita actualizada.': 'Appointment updated.', 'Cita reagendada.': 'Appointment rescheduled.', 'Cita cancelada.': 'Appointment cancelled.',
   'Agregar al equipo': 'Add to team', 'Assistants assigned': 'Assistants assigned', 'Asistentes asignadas': 'Assigned assistants',
-  'Correo': 'Email', 'Contraseña temporal opcional': 'Optional temporary password', 'Crear o asociar secretaria': 'Create or link assistant',
+  'Correo': 'Email', 'Crear o asociar secretaria': 'Create or link assistant',
   'Asignada:': 'Assigned:', 'Quitar': 'Remove', 'No hay secretarias asociadas': 'No assistants linked',
   'Informacion visible para pacientes y equipo administrativo': 'Information visible to patients and the administrative team',
   'Valoracion': 'Rating', 'Sin precio': 'No price', 'Sin valoracion': 'No rating',
@@ -332,18 +319,123 @@ const phrasePairs: Record<string, string> = {
   'Cuando pacientes o doctores envíen mensajes aparecerán aquí.': 'Messages from patients and doctors will appear here.',
   'Total Centros': 'Total health centers', 'Total Solicitudes': 'Total requests', 'Revisa tu correo': 'Check your email',
   'Redirigiendo al panel administrativo...': 'Redirecting to the admin panel...',
+  // Registro público y verificación de correo
+  'Crear cuenta': 'Create account', 'Correo electrónico': 'Email address', 'Registro de médico': 'Doctor registration',
+  'Comienza tu viaje de salud': 'Start your healthcare journey',
+  'Únete como profesional de la salud': 'Join as a healthcare professional',
+  'Acceso a médicos verificados': 'Access to verified doctors',
+  'Conexión cifrada y datos protegidos': 'Encrypted connection and protected data',
+  'Aseguradora': 'Insurance provider', 'Número de seguro / NSS': 'Insurance number / SSN',
+  'Número de exequátur': 'Professional license number', 'Ej: 123-45': 'E.g.: 123-45',
+  'Si eliges «Otro…», al completar tu perfil podrás seleccionar un centro existente o solicitar uno nuevo.': 'If you choose “Other…”, you can select an existing center or request a new one when completing your profile.',
+  'Confirmar contraseña': 'Confirm password', 'Fortaleza:': 'Strength:',
+  'Débil': 'Weak', 'Regular': 'Fair', 'Buena': 'Good', 'Excelente': 'Excellent',
+  'Creando cuenta…': 'Creating account…', 'Solicitar acceso': 'Request access', 'Inicia sesión': 'Sign in',
+  'Ir a iniciar sesión': 'Go to sign in', 'Reenviar correo de verificación': 'Resend verification email',
+  'Reenviando…': 'Resending…',
+  'Te enviamos un enlace de verificación a': 'We sent a verification link to',
+  '. Abre ese enlace para activar tu cuenta.': '. Open that link to activate your account.',
+  'El enlace vence en 24 horas. Si no lo ves, revisa la carpeta de spam.': 'The link expires in 24 hours. If you do not see it, check your spam folder.',
+  'No pudimos confirmar el envío del primer correo. Solicita uno nuevo con el botón de abajo.': 'We could not confirm the first email was sent. Request a new one with the button below.',
+  'Las contraseñas no coinciden.': 'Passwords do not match.',
+  'La contraseña debe tener al menos 8 caracteres.': 'The password must be at least 8 characters.',
+  'Debes aceptar los términos y condiciones.': 'You must accept the terms and conditions.',
+  'Selecciona tu especialidad.': 'Select your specialty.',
+  'Indica tu número de exequátur para validar tu información médica.': 'Provide your professional license number to verify your medical information.',
+  'Selecciona un centro existente o marca «Otro…» si no aparece.': 'Select an existing center or choose “Other…” if it is not listed.',
+  'Ese correo ya está registrado. Inicia sesión o usa otro correo.': 'That email is already registered. Sign in or use another email.',
+  'Revisa los datos del formulario: hay campos inválidos o incompletos.': 'Check the form: some fields are invalid or incomplete.',
+  'No pudimos crear tu cuenta. Intenta de nuevo en unos minutos.': 'We could not create your account. Try again in a few minutes.',
+  'No pudimos reenviar el correo.': 'We could not resend the email.',
+  // Login: panel lateral, estados dinámicos y mensajes de error
+  'Tu historial médico, siempre a mano': 'Your medical records, always at hand',
+  'Encuentra médicos cerca de ti': 'Find doctors near you',
+  'Conexión cifrada y cierre de sesión por inactividad': 'Encrypted connection and automatic sign-out when idle',
+  'Tu cuenta se creó correctamente. Verifica tu correo y luego inicia sesión.': 'Your account was created successfully. Verify your email, then sign in.',
+  'Tu correo todavía no está verificado': 'Your email is not verified yet',
+  'Abre el enlace que enviamos a': 'Open the link we sent to',
+  'para activar la cuenta.': 'to activate your account.',
+  'o continúa con': 'or continue with',
+  'Continuar con Google': 'Continue with Google',
+  'Regístrate como paciente': 'Sign up as a patient',
+  'regístrate como médico': 'sign up as a doctor',
+  'Iniciando sesión…': 'Signing in…',
+  'Completa tu correo y contraseña para continuar.': 'Enter your email and password to continue.',
+  'Tu correo todavía no está verificado. Revisa tu bandeja de entrada.': 'Your email is not verified yet. Check your inbox.',
+  'Correo o contraseña incorrectos. Verifica tus datos e intenta de nuevo.': 'Incorrect email or password. Check your details and try again.',
+  'Demasiados intentos. Espera unos minutos antes de volver a intentar.': 'Too many attempts. Wait a few minutes before trying again.',
+  'Tu cuenta no tiene permiso para iniciar sesión. Contacta a soporte.': 'Your account is not allowed to sign in. Contact support.',
+  'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.': 'We could not connect to the server. Check your connection and try again.',
+  'Tuvimos un problema en el servidor. Intenta de nuevo en unos minutos.': 'We had a server problem. Try again in a few minutes.',
+  'No pudimos iniciar sesión. Intenta de nuevo.': 'We could not sign you in. Try again.',
+  'No se pudo iniciar sesión con Google. Intenta de nuevo.': 'We could not sign in with Google. Try again.',
+  'La cuenta de Google se autenticó, pero no se pudo cargar el perfil.': 'The Google account was authenticated, but the profile could not be loaded.',
+  'Enviamos varios correos seguidos. Espera unos minutos antes de reintentar.': 'We sent several emails in a row. Wait a few minutes before trying again.',
+  'No pudimos reenviar el correo. Intenta de nuevo.': 'We could not resend the email. Try again.',
+  'Te enviamos un nuevo enlace de verificación.': 'We sent you a new verification link.',
+  'Si existe una cuenta pendiente con ese correo, enviamos un nuevo enlace de verificación.': 'If an account is pending with that email, we sent a new verification link.',
+  // Mensajes del backend que llegan a la pantalla (Google y registro)
+  'El inicio de sesión con Google no está configurado todavía.': 'Google sign-in is not configured yet.',
+  'Google no está configurado.': 'Google is not configured.',
+  'No se pudo validar la solicitud de Google.': 'We could not validate the Google request.',
+  'No se pudo completar el inicio de sesión con Google.': 'We could not complete Google sign-in.',
+  'El exequatur es obligatorio para solicitar acceso como médico': 'A professional license number is required to request doctor access.',
+  'Ese número de exequátur ya está registrado. Verifica el número e inténtalo nuevamente.': 'That professional license number is already registered. Check the number and try again.',
+  'Centro de salud no encontrado': 'Health center not found.',
+  'Ya hay un registro esperando verificación de correo para esta ficha clínica. Si ese registro no es tuyo, contacta a soporte.': 'A registration is already awaiting email verification for this clinical record. If that registration is not yours, contact support.',
+  'Valor inválido': 'Invalid value',
+  // Etiquetas accesibles (aria-label)
+  'SaludClick, inicio': 'SaludClick, home', 'Tipo de cuenta': 'Account type',
+  'Mostrar contraseña': 'Show password', 'Ocultar contraseña': 'Hide password',
+
+  // Especialidades del registro
+  'Cardiología': 'Cardiology', 'Pediatría': 'Pediatrics', 'Dermatología': 'Dermatology',
+  'Ginecología y Obstetricia': 'Obstetrics and Gynecology', 'Neurología': 'Neurology',
+  'Oftalmología': 'Ophthalmology', 'Ortopedia': 'Orthopedics', 'Psiquiatría': 'Psychiatry',
+  'Medicina Interna': 'Internal Medicine', 'Cirugía General': 'General Surgery',
+  'Otorrinolaringología': 'Otolaryngology', 'Urología': 'Urology', 'Endocrinología': 'Endocrinology',
+  'Gastroenterología': 'Gastroenterology', 'Neumología': 'Pulmonology', 'Reumatología': 'Rheumatology',
+  'Oncología': 'Oncology', 'Nefrología': 'Nephrology', 'Otra especialidad': 'Other specialty',
 };
 
 const reversePhrasePairs = Object.fromEntries(Object.entries(phrasePairs).map(([es, en]) => [en, es]));
+// Varias entradas comparten la misma traducción y el mapa inverso se queda con la
+// última; fijamos las que deben volver con la forma que usa la interfaz (el botón
+// de acceso, no el enlace «Inicia sesión» del pie del registro).
+reversePhrasePairs['Sign in'] = 'Iniciar sesión';
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const matcherCache = new Map<Locale, { dictionary: Record<string, string>; pattern: RegExp }>();
+
+/**
+ * Un solo patrón por idioma: alterna todas las frases, las más largas primero,
+ * entre límites de palabra. Traduce un nodo en una pasada en lugar de recorrer
+ * el diccionario entero por cada nodo.
+ */
+function phraseMatcher(locale: Locale) {
+  const cached = matcherCache.get(locale);
+  if (cached) return cached;
+
+  const dictionary = locale === 'en' ? phrasePairs : reversePhrasePairs;
+  const alternatives = Object.keys(dictionary)
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|');
+  const matcher = {
+    dictionary,
+    pattern: new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alternatives})(?![\\p{L}\\p{N}_])`, 'gu'),
+  };
+  matcherCache.set(locale, matcher);
+  return matcher;
+}
+
 function translateRenderedText(locale: Locale) {
   if (typeof document === 'undefined') return;
-  const dictionary = locale === 'en' ? phrasePairs : reversePhrasePairs;
-  const entries = Object.entries(dictionary).sort(([a], [b]) => b.length - a.length);
+  const { dictionary, pattern } = phraseMatcher(locale);
+
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   let node: Node | null;
@@ -351,33 +443,31 @@ function translateRenderedText(locale: Locale) {
   nodes.forEach((textNode) => {
     const parent = textNode.parentElement;
     if (!parent || parent.closest('[translate="no"], script, style, textarea, input')) return;
+
     const value = textNode.nodeValue || '';
-    const trimmed = value.trim();
-    const normalized = trimmed.replace(/\s+/g, ' ');
-    const translated = dictionary[normalized];
-    if (translated) {
+    const normalized = value.trim().replace(/\s+/g, ' ');
+    const exact = dictionary[normalized];
+    if (exact) {
       const leading = value.match(/^\s*/)?.[0] || '';
       const trailing = value.match(/\s*$/)?.[0] || '';
-      textNode.nodeValue = `${leading}${translated}${trailing}`;
+      textNode.nodeValue = `${leading}${exact}${trailing}`;
       return;
     }
 
-    // También traduce frases dentro de nodos que contienen iconos, saltos de línea
-    // o texto adicional generado por la misma vista.
-    let nextValue = value;
-    for (const [source, target] of entries) {
-      // Evita reemplazar fragmentos dentro de otras palabras. Por ejemplo,
-      // "Contact" no debe convertirse repetidamente dentro de "Contacto".
-      const completePhrase = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(source)}(?![\\p{L}\\p{N}_])`, 'gu');
-      nextValue = nextValue.replace(completePhrase, target);
-    }
+    // Nodos que mezclan iconos, saltos de línea o texto adicional: el patrón del
+    // idioma sustituye las frases completas que contengan.
+    const nextValue = value.replace(pattern, (match) => dictionary[match] ?? match);
     if (nextValue !== value) textNode.nodeValue = nextValue;
   });
 
-  document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[placeholder]').forEach((field) => {
-    if (field.closest('[translate="no"]')) return;
-    const placeholder = field.getAttribute('placeholder');
-    if (placeholder && dictionary[placeholder]) field.setAttribute('placeholder', dictionary[placeholder]);
+  // Atributos visibles y accesibles: placeholder y aria-label comparten regla.
+  document.querySelectorAll<HTMLElement>('[placeholder], [aria-label]').forEach((element) => {
+    if (element.closest('[translate="no"]')) return;
+    for (const attribute of ['placeholder', 'aria-label']) {
+      const value = element.getAttribute(attribute);
+      const translated = value ? dictionary[value.trim().replace(/\s+/g, ' ')] : '';
+      if (translated) element.setAttribute(attribute, translated);
+    }
   });
 }
 type MessageKey = keyof typeof messages.es;

@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { appointmentAPI } from '@/utils/api';
 import { useI18n } from '@/i18n';
+import { useToast } from '@/components/Toast';
 import { ArrowLeft, CalendarCheck, CheckCircle2, Clock3, CreditCard, Mail, MapPin, Phone, RotateCcw, Stethoscope, UserRound, Video } from 'lucide-react';
 
 function formatDate(value?: string) {
@@ -52,6 +53,7 @@ export default function AppointmentDetailPage() {
   const { locale } = useI18n();
   const en = locale === 'en';
   const params = useParams();
+  const { showToast } = useToast();
   const appointmentId = params.id as string;
   const [appointment, setAppointment] = useState<any>(null);
   const [role, setRole] = useState('');
@@ -90,9 +92,12 @@ export default function AppointmentDetailPage() {
     setError('');
     try {
       await appointmentAPI.update(appointment.id, { status: 'confirmed' });
+      showToast(en ? 'Appointment restored to confirmed.' : 'Cita restaurada a confirmada.', 'success');
       await loadAppointment();
     } catch (err: any) {
-      setError(err.message || (en ? 'The appointment could not be restored.' : 'No se pudo restaurar la cita.'));
+      const message = err.message || (en ? 'The appointment could not be restored.' : 'No se pudo restaurar la cita.');
+      setError(message);
+      showToast(message, 'error');
     } finally {
       setSaving(false);
     }

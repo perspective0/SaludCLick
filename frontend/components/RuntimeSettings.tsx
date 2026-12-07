@@ -12,8 +12,17 @@ export default function RuntimeSettings() {
       if (appearance?.primaryColor) document.documentElement.style.setProperty('--brand-primary', appearance.primaryColor);
       if (appearance?.secondaryColor) document.documentElement.style.setProperty('--brand-secondary', appearance.secondaryColor);
       if (typeof appearance?.darkMode === 'boolean') {
-        document.documentElement.classList.toggle('dark', appearance.darkMode);
-        document.documentElement.style.colorScheme = appearance.darkMode ? 'dark' : 'light';
+        // La preferencia elegida por el usuario manda sobre el tema por defecto del panel.
+        let userTheme: string | null = null;
+        try {
+          userTheme = localStorage.getItem('saludclick_theme');
+        } catch {
+          userTheme = null;
+        }
+        if (userTheme !== 'dark' && userTheme !== 'light') {
+          document.documentElement.classList.toggle('dark', appearance.darkMode);
+          document.documentElement.style.colorScheme = appearance.darkMode ? 'dark' : 'light';
+        }
       }
     }).catch(() => undefined);
   }, []);

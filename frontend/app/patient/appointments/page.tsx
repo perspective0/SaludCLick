@@ -7,6 +7,7 @@ import PatientShell from '@/components/PatientShell';
 import { appointmentAPI, patientAPI, reviewAPI } from '@/utils/api';
 import { formatDoctorName } from '@/utils/names';
 import { useI18n } from '@/i18n';
+import { useToast } from '@/components/Toast';
 import { CalendarDays, CheckCircle2, Clock3, MapPin, Search, Star, Stethoscope, Video, X, XCircle } from 'lucide-react';
 
 type AppointmentFilter = 'active' | 'all' | 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no-show';
@@ -19,6 +20,7 @@ function isTeleconsultation(appointment: any) {
 export default function PatientAppointmentsPage() {
   const { locale } = useI18n();
   const en = locale === 'en';
+  const { showToast } = useToast();
   const [appointments, setAppointments] = useState<any[]>([]);
   const [filter, setFilter] = useState<AppointmentFilter>('active');
   const [search, setSearch] = useState('');
@@ -64,6 +66,7 @@ export default function PatientAppointmentsPage() {
       setError('');
       await patientAPI.confirmAppointment(id);
       setSuccess(en ? 'Attendance confirmed successfully.' : 'Asistencia confirmada correctamente.');
+      showToast(en ? 'Attendance confirmed successfully.' : 'Asistencia confirmada correctamente.', 'success');
       await loadAppointments();
     } catch (err: any) {
       setError(err?.status === 409 ? (en ? 'This appointment cannot be confirmed in its current state.' : 'Esta cita no puede confirmarse en su estado actual.') : (en ? 'The appointment could not be confirmed.' : 'No se pudo confirmar la cita.'));
@@ -84,6 +87,7 @@ export default function PatientAppointmentsPage() {
       setError('');
       await appointmentAPI.cancel(cancelTarget.id, cancelReason.trim() || (en ? 'Cancelled by patient' : 'Cancelada por el paciente'));
       setSuccess(en ? 'Appointment cancelled successfully.' : 'Cita cancelada correctamente.');
+      showToast(en ? 'Appointment cancelled successfully.' : 'Cita cancelada correctamente.', 'success');
       setCancelTarget(null);
       await loadAppointments();
     } catch (err: any) {
@@ -111,6 +115,7 @@ export default function PatientAppointmentsPage() {
         comment: reviewComment.trim() || undefined,
       });
       setSuccess(en ? 'Thank you for rating your visit.' : 'Gracias por valorar tu atención.');
+      showToast(en ? 'Thank you for rating your visit.' : 'Gracias por valorar tu atención.', 'success');
       setReviewTarget(null);
       setReviewComment('');
       await loadAppointments();
