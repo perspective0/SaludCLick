@@ -528,15 +528,10 @@ export default function TeleconsultationRoomPage() {
         setFullscreen(false);
         return;
       }
-      // iOS Safari no pone en pantalla completa un div, pero el vídeo nativo sí.
-      // Sin pantalla completa de elemento, usamos la del reproductor.
-      const video = remoteVideoRef.current as
-        | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
-        | null;
-      if (!document.documentElement.requestFullscreen && video?.srcObject && video.webkitEnterFullscreen) {
-        video.webkitEnterFullscreen();
-        return;
-      }
+      // iOS Safari no pone en pantalla completa un div: en ese caso se usa el
+      // modo CSS (el escenario cubre el viewport) para no perder los controles
+      // de la llamada. Las barras de Safari siguen visibles; no hay forma de
+      // ocultarlas sin pantalla completa del vídeo.
       if (stageRef.current?.requestFullscreen) {
         await stageRef.current.requestFullscreen();
       } else {
